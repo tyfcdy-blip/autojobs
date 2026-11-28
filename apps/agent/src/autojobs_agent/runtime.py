@@ -8,6 +8,8 @@ import os
 import tempfile
 import threading
 import time
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,7 @@ from autojobs_agent.contracts import (
 )
 from autojobs_agent.environment import child_environment, inspect_environment
 from autojobs_agent.journal import Journal
+from autojobs_agent.windows.files import snapshot_lock
 from autojobs_agent.windows.mutex import MachineMutex
 from autojobs_agent.windows.process import ProcessCleanupError, WindowsJobProcess
 
@@ -31,16 +34,25 @@ def run_directory(state_dir: Path, run_id: str) -> Path:
 
 
 def atomic_json(path: Path, contents: dict[str, Any]) -> None:
-    target = require_plain_path(path)
-    descriptor, name = tempfile.mkstemp(prefix=".state-", suffix=".tmp", dir=target.parent)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            json.dump(contents, stream, ensure_ascii=False, allow_nan=False)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, target)
-    finally:
-        Path(name).unlink(missing_ok=True)
+    with snapshot_lock(path):
+        target = require_plain_path(path)
+        descriptor, name = tempfile.mkstemp(prefix=".state-", suffix=".tmp", dir=target.parent)
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                json.dump(contents, stream, ensure_ascii=False, allow_nan=False)
+                stream.flush()
+                os.fsync(stream.fileno())
+            for attempt in range(6):
+                try:
+                    os.replace(name, target)
+                    break
+                except PermissionError:
+                    # 外部查看器/杀毒不会遵循项目快照锁；只对短暂共享冲突有界重试。
+                    if attempt == 5:
+                        raise
+                    time.sleep(0.02 * (attempt + 1))
+        finally:
+            Path(name).unlink(missing_ok=True)
 
 
 class Worker:
@@ -71,21 +83,24 @@ class Worker:
             self.journal.expire_queued()
             self._last_queue_sweep = now
 
-    def serve(self, *, once: bool = False, stop_event: threading.Event | None = None) -> None:
+    def serve(self, *, once: bool = False, stop_event: threading.Event | None = None,
+              background: Callable[[], AbstractContextManager[Any]] | None = None) -> None:
         stop = stop_event if stop_event is not None else threading.Event()
         with MachineMutex():
             # 获取全机锁之后才处理旧记录；第二个启动者不能改写正在执行的状态。
             self.journal.mark_interrupted()
             self._heartbeat(force=True)
             try:
-                while not stop.is_set():
-                    self._heartbeat()
-                    record = self.journal.claim_next()
-                    if record is not None:
-                        self._execute(record, stop)
-                    if once:
-                        return
-                    stop.wait(self.poll_seconds)
+                # 联网只能由持有机器锁的 worker 启动；默认保持原本机验证行为。
+                with background() if background is not None else nullcontext():
+                    while not stop.is_set():
+                        self._heartbeat()
+                        record = self.journal.claim_next()
+                        if record is not None:
+                            self._execute(record, stop)
+                        if once:
+                            return
+                        stop.wait(self.poll_seconds)
             finally:
                 self._heartbeat(online=False, force=True)
 
@@ -102,10 +117,26 @@ class Worker:
                 self.journal.mark_interrupted()
                 return
             directory.mkdir(parents=True)
+            if request.operation == "prepare":
+                self._prepare(request, directory, stop)
+                return
+            if request.operation == "check":
+                from autojobs_agent.cloud.execution import authorize
+
+                authorize(self.state_dir, request)
             inspection = inspect_environment(request, on_poll=self._maintenance)
             atomic_json(directory / "environment.json", inspection)
+            if request.operation == "check":
+                if stop.is_set() or self.journal.get(run_id)["stop_requested"]:
+                    self._finish(run_id, "cancelled", message="环境检查已取消，未启动业务脚本。")
+                    return
+                self._finish(run_id, "succeeded" if inspection["ready"] else "failed",
+                             result=inspection, message="环境检查完成。",
+                             error_code=None if inspection["ready"] else "ENVIRONMENT_NOT_READY")
+                return
             if not inspection["ready"]:
                 self._finish(run_id, "failed", error_code="ENVIRONMENT_NOT_READY",
+                             result=inspection,
                              message="运行环境缺项；查看本轮环境检查记录。")
                 return
             current = self.journal.get(run_id)
@@ -116,11 +147,21 @@ class Worker:
                 self._finish(run_id, "queue_expired", error_code="QUEUE_TIMEOUT",
                              message="等待及启动前检查已超过排队时限，本轮未启动。")
                 return
+            from autojobs_agent.cloud.execution import authorize
+
+            authorize(self.state_dir, request)
+            if stop.is_set() or self.journal.get(run_id)["stop_requested"]:
+                self._finish(run_id, "cancelled", message="在启动业务进程前已取消。")
+                return
             environment = child_environment()
+            atomic_json(directory / "parameters.json", {
+                parameter.name: parameter.value for parameter in request.parameters
+            })
             environment.update({
                 "AUTOJOBS_RUN_ID": run_id,
                 "AUTOJOBS_RESULT_PATH": str(directory / "result.json"),
                 "AUTOJOBS_CANCEL_PATH": str(directory / "cancel.flag"),
+                "AUTOJOBS_PARAMETERS_PATH": str(directory / "parameters.json"),
                 "PYTHONPATH": str(Path(__file__).resolve().parent.parent),
             })
             started = time.monotonic()
@@ -155,6 +196,49 @@ class Worker:
                 self._finish(run_id, "failed", error_code=code, message=message)
             else:
                 raise
+
+    def _prepare(self, request: RunRequest, directory: Path, stop: threading.Event) -> None:
+        """准备操作与业务运行共享账本占位、Job 监督、停止和超时。"""
+        from autojobs_agent.cloud.execution import authorize
+
+        authorize(self.state_dir, request)
+        if stop.is_set() or self.journal.get(request.run_id)["stop_requested"]:
+            self._finish(request.run_id, "cancelled", message="环境准备启动前已取消。")
+            return
+        destination = require_plain_path(self.state_dir / "environments" / directory.name)
+        destination.parent.mkdir(exist_ok=True)
+        configuration = directory / "prepare.json"
+        atomic_json(configuration, {"destination": str(destination), "requirements": request.manifest.requirements})
+        environment = child_environment()
+        environment.update(AUTOJOBS_PREPARE_CONFIG=str(configuration),
+                           AUTOJOBS_PREPARE_OUTPUT=str(directory / "prepared.json"))
+        process = WindowsJobProcess.spawn(
+            python=Path(request.manifest.python), entrypoint=Path(__file__).with_name("prepare_environment.py"),
+            cwd=directory, env=environment, stdout_path=directory / "stdout.log", stderr_path=directory / "stderr.log",
+        )
+        try:
+            started = time.monotonic()
+            self.journal.set_running(request.run_id, process.pid, process.created_at)
+            limited = request.model_copy(update={"manifest": request.manifest.model_copy(
+                update={"timeout_seconds": min(request.manifest.timeout_seconds, 1800.0)})})
+            reason = self._monitor(limited, process, directory, started, stop)
+            exit_code = process.poll()
+        finally:
+            process.close()
+        if reason or exit_code != 0:
+            self._finish(request.run_id, reason or "failed", exit_code=exit_code,
+                         error_code="ENVIRONMENT_PREPARE_FAILED", message="环境准备未完成，原环境保持不变。")
+            return
+        python = require_plain_path(destination / "Scripts" / "python.exe")
+        prepared = request.model_copy(update={"manifest": request.manifest.model_copy(update={"python": str(python)})})
+        inspection = inspect_environment(prepared, on_poll=self._maintenance)
+        inspection["python_metadata"] = inspection["python"]
+        inspection["python"] = str(python)
+        inspection["installation_performed"] = True
+        atomic_json(directory / "environment.json", inspection)
+        self._finish(request.run_id, "succeeded" if inspection["ready"] else "failed", result=inspection,
+                     error_code=None if inspection["ready"] else "ENVIRONMENT_NOT_READY",
+                     message="独立环境准备完成。" if inspection["ready"] else "安装后复检仍有缺项，原环境保持不变。")
 
     def _monitor(
         self, request: RunRequest, process: WindowsJobProcess, directory: Path,

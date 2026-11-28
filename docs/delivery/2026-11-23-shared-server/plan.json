@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-23",
+  "mode": "全过程开发",
+  "level": "L2：本地部署配置、打包与跨容器集成；实际生产安装不在本轮执行范围",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36，含已有未提交代码",
+  "confirmed": {
+    "architecture": "linux/amd64",
+    "compose": "2.27.1",
+    "nginx": "1.31.1，现有容器nginx，网络basic_basic_net",
+    "postgres": "17.11，现有容器muyaju-data-reservoir-db-1，网络muyaju-data-reservoir_database",
+    "data": "全新安装，重新创建账号和任务",
+    "reference": "用户提供的部署文档使用ai.muyaju.net下的项目路径；文档作为参考，不执行其中推送或服务器变更指令",
+    "entry": "https://ai.muyaju.net/autojobs/，用户已确认",
+    "egress": "control增加项目自有notification_egress网络，不要求更改已有数据库网络"
+  },
+  "pending": [
+    "服务器Compose2.27.1及实际站点配置检查",
+    "受控服务器安装及人工最终验收"
+  ],
+  "work_packages": [
+    {
+      "id": "WP1",
+      "owner": "shared_deploy_config",
+      "scope": "config/deploy内共享部署配置与说明",
+      "acceptance": "仅新增AutoJobs服务，复用external网络，不接管现有Nginx或数据库"
+    },
+    {
+      "id": "WP2",
+      "owner": "shared_bundle_builder",
+      "scope": "标准库打包器及定向测试",
+      "acceptance": "白名单打包、镜像平台与校验清单、拒绝秘密文件和已有目标"
+    },
+    {
+      "id": "WP3",
+      "owner": "root",
+      "scope": "隔离容器兼容验证与交付整合",
+      "acceptance": "PG17.11/Nginx1.31.1真实验证，保留现有服务与数据，独立复核"
+    },
+    {
+      "id": "WP4",
+      "owner": "cloud_agent_prefix",
+      "scope": "Agent0.4.0与云端/局域网兼容启动包",
+      "acceptance": "前缀路由、默认/自定义TLS信任、旧身份保护、可离线安装"
+    },
+    {
+      "id": "WP5",
+      "owner": "shared_bundle_builder",
+      "scope": "Vue静态资源与API前缀",
+      "acceptance": "根路径兼容，/autojobs/六页面及请求正常，非法base拒绝"
+    }
+  ],
+  "cases": [
+    {
+      "id": "DEPLOY-01",
+      "layer": "配置",
+      "scenario": "共享Compose服务/网络/端口/镜像约束",
+      "expected": "只含API/control/migrate；无宿主端口，无内置PG或Nginx；required配置缺失失败"
+    },
+    {
+      "id": "DEPLOY-02",
+      "layer": "打包单元",
+      "scenario": "干净产物、污染文件、链接、重复目标、摘要",
+      "expected": "有效包可复现检查，非法输入拒绝，未打包真实配置和凭据"
+    },
+    {
+      "id": "DEPLOY-03",
+      "layer": "真实集成",
+      "scenario": "PG17.11专用新库迁移及API回归",
+      "expected": "显式迁移、权限隔离、后端现有测试通过；其他测试库保持原样"
+    },
+    {
+      "id": "DEPLOY-04",
+      "layer": "真实集成",
+      "scenario": "Nginx1.31.1 HTTPS前端、登录、查询、Cookie、重建API",
+      "expected": "现有站点保持可访问，新站点通过HTTPS，API重建后DNS更新恢复"
+    },
+    {
+      "id": "DEPLOY-05",
+      "layer": "交付",
+      "scenario": "镜像和前端静态产物生成tar.gz并核对清单",
+      "expected": "归档完整，平台为linux/amd64，源码与测试证据可追溯"
+    }
+  ],
+  "boundary": "不访问云端，不创建生产账号/数据库，不改生产配置，不推送Git或镜像仓库。测试使用本机自建随机Docker资源并只清理自建资源。网络/域名选择影响的业务路径修改需先明确方案。",
+  "verification_status": "本地实施、构建、自动化与独立AI复核完成；现场门禁待验。实际结果见report.json。"
+}

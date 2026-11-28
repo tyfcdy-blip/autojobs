@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "server_manifest_files": 8,
+  "server_archive_files": 9,
+  "agent_wheels": 16,
+  "agent_config": {
+    "format_version": 1,
+    "server_url": "https://ai.muyaju.net/autojobs",
+    "ca_mode": "default"
+  },
+  "release_image": {
+    "tag": "autojobs-server:20261123-shared",
+    "id": "sha256:13b517af882015b9e2803580a43a979a02398869c22dc6fc6d1bcf9fc3e2f792",
+    "platform": "linux/amd64"
+  },
+  "artifacts": {
+    "AutoJobs-Server-20261123.tar.gz": {
+      "path": "data/tmp/AutoJobs-Server-20261123.tar.gz",
+      "size": 62340584,
+      "sha256": "45f15b5a6d50603f559b10d085c0602090cd1a8253954f01863f7e2cabe84a9a"
+    },
+    "AutoJobs-Agent-Cloud-20261123.zip": {
+      "path": "data/tmp/AutoJobs-Agent-Cloud-20261123.zip",
+      "size": 10571867,
+      "sha256": "2d541bdc7bd5ee1eab277f560a6356d33cbdf8d228e0fc50fae2bf44d007997f"
+    }
+  },
+  "checks": [
+    "负载哈希",
+    "归档外层哈希",
+    "归档成员与本地负载完全一致",
+    "配置与已测试源文件一致",
+    "云端默认TLS信任",
+    "无本机配对凭据或CA私钥"
+  ]
+}

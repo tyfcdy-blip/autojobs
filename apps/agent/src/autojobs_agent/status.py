@@ -10,6 +10,7 @@ from typing import Any
 
 import psutil
 
+from autojobs_agent.cloud.state import connection_state
 from autojobs_agent.contracts import ProtocolError, read_json_file, require_plain_path
 from autojobs_agent.journal import Journal
 
@@ -52,15 +53,25 @@ class StatusReader:
 
     def get_status(self) -> dict[str, Any]:
         worker = self._worker()
+        cloud = connection_state(self.state_dir, worker_online=worker["online"])
+        execution_path = require_plain_path(self.state_dir / "execution-connection.json")
+        execution = read_json_file(execution_path, limit=4096) if execution_path.exists() else None
+        if execution is not None:
+            if (not isinstance(execution, dict) or type(execution.get("connected")) is not bool
+                    or not isinstance(execution.get("checked_at"), (int, float))
+                    or not math.isfinite(execution["checked_at"])
+                    or (execution.get("error_code") is not None and not isinstance(execution["error_code"], str))):
+                raise ProtocolError("INVALID_EXECUTION_STATE", "任务连接状态字段无效。")
+            execution["connected"] = execution["connected"] and worker["online"] and 0 <= time.time() - execution["checked_at"] < 60
         path = require_plain_path(self.state_dir / "journal.sqlite3")
         if not path.exists():
             if worker["online"]:
                 raise ProtocolError("MISSING_JOURNAL", "执行程序在线，但本地账本缺失。")
             return {"mode": "local_validation", "worker": worker,
-                    "active_run": None, "runs": [], "pending_event_count": 0}
+                    "active_run": None, "runs": [], "pending_event_count": 0, "cloud": cloud, "execution": execution}
         journal = Journal(path, read_only=True)
         active = journal.active_run()
         return {"mode": "local_validation", "worker": worker,
                 "active_run": self._summary(active) if active else None,
                 "runs": [self._summary(record) for record in journal.list_runs(limit=50)],
-                "pending_event_count": journal.pending_event_count()}
+                "pending_event_count": journal.pending_event_count(), "cloud": cloud, "execution": execution}

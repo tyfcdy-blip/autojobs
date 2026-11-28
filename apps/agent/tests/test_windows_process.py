@@ -52,13 +52,26 @@ def test_unicode_paths_exit_code_and_logs(tmp_path: Path) -> None:
         'import sys,time\nprint("中文结果")\nprint("错误说明",file=sys.stderr)\ntime.sleep(.2)',
     ) as run:
         assert abs(run.created_at - psutil.Process(run.pid).create_time()) < 0.01
-        wait_for(lambda: run.poll() is not None)
+        # 入口句柄先变为 signaled，Job 的引用/活动统计可能稍后才归零；
+        # 和 worker 一样等待两个内核证据，不能把入口退出等同于整轮结束。
+        wait_for(lambda: run.poll() is not None and run.active_process_count() == 0)
         assert run.poll() == 0
         assert run.active_process_count() == 0
     assert (tmp_path / "stdout.log").read_text(encoding="utf-8").strip() == "中文结果"
     assert (tmp_path / "stderr.log").read_text(encoding="utf-8").strip() == "错误说明"
     assert run.poll() == 0
     assert not run.logs_truncated
+
+
+def test_quick_exit_confirms_entry_and_job_separately(tmp_path: Path) -> None:
+    for index in range(8):
+        folder = tmp_path / str(index)
+        folder.mkdir()
+        with spawn_script(folder, "raise SystemExit(0)") as run:
+            wait_for(lambda: run.poll() is not None and run.active_process_count() == 0)
+            assert run.poll() == 0
+            assert run.active_process_count() == 0
+        assert run.poll() == 0
 
 
 def test_nonzero_exit_code(tmp_path: Path) -> None:

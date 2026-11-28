@@ -1,12 +1,14 @@
 # 架构与目录边界
 
+当前源码对应的技术架构图（2026-11-23）：[查看 PNG](diagrams/current-architecture-2026-11-23.png) · [高清 SVG](diagrams/current-architecture-2026-11-23.svg) · [Mermaid 可编辑源文件](diagrams/current-architecture-2026-11-23.mmd)。图中按服务器部署形态展示现有组件，外层 HTTPS 标记为待配置，不代表阿里云已部署。
+
 ## 当前事实
 
-本仓库目前包含开发协作模板、产品/技术文档和可运行的 M0 本机执行端。`apps/agent/` 已实现 Python worker、本地 SQLite、Windows Job/机器互斥、环境检查，以及 pywebview/Vue 只读状态窗口；仅本机验证，云端 API/调度/分发/钉钉尚未实现。目标部署仍为阿里云 Linux Docker 中台与两台 Windows 10 执行电脑，尚未部署。
+当前实现完整本地试点平台。`apps/agent/` 提供 Windows worker、SQLite 账本、Job/整机互斥、任务下载授权、环境检查/独立 venv 准备、结果补传和本机状态窗口；`apps/backend/` 提供认证、设备/任务/运行/通知 API、PostgreSQL/Alembic 与独立 control 调度发送进程；`apps/frontend/` 提供六个管理页面。任务包以受限 BYTEA 和版本记录同事务存储，所有运行固定版本快照。用户已将本轮试点改为当前 Win11；阿里云生产尚未部署。
 
-产品目标和需求边界以 [产品需求文档](../product/automation-control-platform-prd.md) 为入口；目标设计见 [技术方案](automation-control-platform-technical-design.md) 和 [ADR-0001](../decisions/0001-control-platform-stack.md)。已落地行为以 [执行端 README](../../apps/agent/README.md) 为准：当前采用本地队列验证运行链路，主动 HTTPS 和云端账本尚未接入。本机窗口暂通过只读 SQLite 投影查看状态，不提供操作 IPC 或第二套定时。
+产品目标以 [PRD](../product/automation-control-platform-prd.md) 为入口；当前平台协议见 [API契约](../../apps/backend/API_CONTRACT.md)，增量决定见 [ADR-0003](../decisions/0003-local-platform-pilot.md)。旧 [技术方案](automation-control-platform-technical-design.md) 保留选型背景，已落地的差异以 ADR 和源码为准。本机窗口仍只读，不形成第二套调度。
 
-`project.config.json` 记录当前实际技术与验证命令；`frontend` 指已实现的本机 Vue 窗口，`jobs` 记录执行任务链路的 Python 技术，不表示 `apps/jobs/` 已启用。`backend` 暂为 null，表示云端应用未初始化。具体依赖以执行端 uv.lock 与窗口 pnpm-lock.yaml 为准。
+`project.config.json` 记录实际技术与验证命令；`frontend` 包括中台和本机窗口，`jobs` 记录执行链路，不表示 `apps/jobs/` 已启用。具体依赖以各应用 `uv.lock` / `pnpm-lock.yaml` 为准。`packages/protocol/` 是后端和执行端共用通信边界，脚本 SDK 仍不依赖它。
 
 ## 目录职责
 
@@ -42,11 +44,11 @@
 | 决策项 | 当前状态 | 需要的证据 |
 | --- | --- | --- |
 | 项目目标、用户和验收结果 | 已形成首期 PRD，含已确认需求及待决项 | 产品文档、访谈追踪与验收设计 |
-| 实际启用哪些应用目录 | agent 已初始化；backend/frontend 云端目录仍预留 | 执行端 README、M0 实际证据 |
-| 语言、框架、版本、包管理器 | 执行端 Python 3.12/uv、窗口 Vue 3/pnpm 已锁定；云端待实施 | 本机测试与锁文件；Win10 现场仍待验证 |
-| 存储、外部接口、数据敏感等级 | 推荐 PostgreSQL、本地文件与设备账本；具体协议/保留策略未冻结 | 技术方案第 6–12 节与业务确认 |
+| 实际启用哪些应用目录 | agent、backend、frontend 已初始化 | 各应用 README、M0/M1A 实际证据 |
+| 语言、框架、版本、包管理器 | Python 3.12/uv、Vue 3/pnpm、PostgreSQL 17 已落地并锁定 | 本机测试与锁文件；Win10 现场仍待验证 |
+| 存储、外部接口、数据敏感等级 | PostgreSQL 中台、SQLite 本机账本；M1A 身份和心跳已冻结 | M1A 契约；日志保留、分发与结果账本待后续 |
 | 开发、测试、预发布、生产环境 | 目标部署形态已确认，具体环境未建立 | 阿里云 Linux Docker 中台及 Windows 执行端；具体配置和授权另定 |
-| 构建、测试和启动命令 | 模板与执行端/本机窗口命令已建立 | 执行端 README 和 M0 交付证据 |
+| 构建、测试和启动命令 | 模板、共享协议、后端、执行端和两个 Vue 入口已建立 | 各应用 README 与交付证据 |
 | 发布与回滚方式 | 已有建议，尚未实施和演练 | 技术方案升级/恢复约束及 M5 证据 |
 
 这些未确定项不阻止使用目录模板；涉及对应业务实现时必须补齐事实。技术栈选定后更新本文件与根配置，并为重要决策新增 [ADR](../decisions/README.md)。

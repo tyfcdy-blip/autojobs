@@ -4,14 +4,16 @@ build-backend = "hatchling.build"
 
 [project]
 name = "autojobs-agent"
-version = "0.1.0"
-description = "autojobs Windows 执行端基础与本地验证工具"
+version = "0.4.0"
+description = "autojobs Windows 本机执行端与可选中台设备监控"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "pydantic>=2.10,<3",
   "packaging>=24.2,<27",
   "psutil>=6.1,<8",
   "pywin32>=308; sys_platform == 'win32'",
+  "autojobs-protocol==0.2.0",
+  "httpx>=0.28.1,<0.29",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +24,9 @@ dev = ["pytest>=8.3,<10", "ruff>=0.9,<1", "mypy>=1.14,<2", "types-psutil>=6.1", 
 
 [project.scripts]
 autojobs-agent = "autojobs_agent.cli:main"
+
+[tool.uv.sources]
+autojobs-protocol = { path = "../../packages/protocol", editable = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/autojobs_agent"]

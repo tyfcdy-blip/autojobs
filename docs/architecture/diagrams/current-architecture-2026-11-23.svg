@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1300" viewBox="0 0 1680 1300" role="img" aria-labelledby="title desc">
+  <title id="title">AutoJobs 当前技术架构</title>
+  <desc id="desc">基于2026年11月23日当前源码。Vue管理网页通过HTTPS和Nginx访问FastAPI。API和独立control共享PostgreSQL。Windows执行端主动领取命令并上报结果，使用SQLite账本和Windows Job管理脚本。控制进程向钉钉发送通知。云端HTTPS尚待配置。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#526885"/></marker>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;fill:#20334e}
+      .title{font-size:36px;font-weight:700;letter-spacing:1px}
+      .subtitle{font-size:18px;fill:#61718a}
+      .section{font-size:23px;font-weight:700}
+      .section-note{font-size:16px;fill:#61718a}
+      .node-title{font-size:22px;font-weight:700}
+      .body{font-size:18px;fill:#435873}
+      .small{font-size:16px;fill:#61718a}
+      .tag{font-size:14px;font-weight:700;letter-spacing:1px;fill:#3c6598}
+      .wire{fill:none;stroke:#526885;stroke-width:2.4;marker-end:url(#arrow);stroke-linejoin:round}
+      .two{marker-start:url(#arrow)}
+      .box{fill:#fff;stroke:#c8d7e9;stroke-width:1.5}
+      .local-box{fill:#fff;stroke:#b7d6c7;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1680" height="1300" fill="#f6f8fc"/>
+  <text x="48" y="66" class="title">AutoJobs · 当前技术架构</text>
+  <text x="48" y="101" class="subtitle">Python + Vue  ｜  中台管理与调度，Windows 电脑执行脚本  ｜  源码快照：2026-11-23</text>
+  <rect x="1326" y="46" width="306" height="42" rx="21" fill="#e5eef9"/>
+  <text x="1479" y="73" text-anchor="middle" font-size="16" fill="#335d92">实线：已实现　虚线框：待配置</text>
+
+  <rect x="350" y="145" width="1282" height="500" rx="22" fill="#edf3fc" stroke="#c8d8ee"/>
+  <text x="380" y="186" class="section">中台服务器 · Linux / Docker Compose</text>
+  <text x="380" y="213" class="section-note">下图为服务器部署拓扑；容器已在本机验证，阿里云尚未部署</text>
+
+  <rect x="48" y="230" width="250" height="170" rx="15" class="box"/>
+  <text x="70" y="263" class="tag">管理员浏览器</text>
+  <text x="70" y="297" class="node-title">Vue 3 + TypeScript</text>
+  <text x="70" y="330" class="body">任务 / 定时 / 执行电脑</text>
+  <text x="70" y="358" class="body">运行 / 环境 / 通知</text>
+  <text x="70" y="383" class="small">Fetch 请求 · 轮询间隔 5 秒</text>
+
+  <rect x="390" y="248" width="230" height="112" rx="14" fill="#fff7e8" stroke="#be862e" stroke-width="1.7" stroke-dasharray="7 5"/>
+  <text x="414" y="284" class="node-title">外层 HTTPS 入口</text>
+  <text x="414" y="316" class="body">域名 / TLS 证书</text>
+  <text x="414" y="342" class="small">部署时配置</text>
+
+  <rect x="670" y="248" width="240" height="112" rx="14" class="box"/>
+  <text x="694" y="284" class="node-title">Nginx 网关</text>
+  <text x="694" y="316" class="body">提供 Vue 静态网页</text>
+  <text x="694" y="342" class="small">/api 请求转发至后端</text>
+
+  <rect x="960" y="248" width="265" height="142" rx="14" class="box"/>
+  <text x="984" y="282" class="tag">API · 独立进程</text>
+  <text x="984" y="316" class="node-title">FastAPI + Uvicorn</text>
+  <text x="984" y="345" class="body">Python 3.12 · Pydantic</text>
+  <text x="984" y="373" class="small">鉴权 / 任务 / 设备 / 结果</text>
+
+  <rect x="960" y="470" width="265" height="142" rx="14" class="box"/>
+  <text x="984" y="504" class="tag">CONTROL · 独立进程</text>
+  <text x="984" y="537" class="node-title">Python 调度与通知</text>
+  <text x="984" y="566" class="body">定时 / 排队过期 / 失联</text>
+  <text x="984" y="594" class="small">独立通知线程 · 有限重试</text>
+
+  <rect x="1290" y="365" width="302" height="215" rx="15" fill="#dfeafa" stroke="#9bb7db" stroke-width="1.5"/>
+  <text x="1314" y="403" class="node-title">PostgreSQL 17.12</text>
+  <text x="1314" y="439" class="body">账号 / 设备 / 定时 / 队列</text>
+  <text x="1314" y="469" class="body">脚本包 / 版本 / 运行快照</text>
+  <text x="1314" y="499" class="body">结果 / 日志 / 通知记录</text>
+  <line x1="1314" y1="517" x2="1568" y2="517" stroke="#b2c8e3"/>
+  <text x="1314" y="545" class="small">SQLAlchemy 2 + psycopg</text>
+  <text x="1314" y="568" class="small">Alembic 管理数据库迁移</text>
+
+  <rect x="650" y="431" width="260" height="155" rx="12" fill="#f7faff"/>
+  <text x="672" y="465" class="tag">后端与执行端共享协议</text>
+  <text x="672" y="498" font-size="20" font-weight="700">autojobs-protocol</text>
+  <text x="672" y="530" class="body">Pydantic · JSON 数据契约</text>
+  <text x="672" y="558" class="small">代码包；无需单独部署服务</text>
+
+  <path d="M 298 305 H 390" class="wire two"/>
+  <text x="310" y="286" font-size="13" fill="#61718a">HTTPS</text>
+  <path d="M 620 305 H 670" class="wire"/>
+  <path d="M 910 305 H 960" class="wire"/>
+  <path d="M 1225 303 H 1441 V 365" class="wire two"/>
+  <path d="M 1225 520 H 1290" class="wire two"/>
+
+  <rect x="48" y="745" width="1177" height="424" rx="22" fill="#edf7f2" stroke="#c3ddcf"/>
+  <text x="78" y="786" class="section">每台 Windows 执行电脑 · 同一台电脑串行执行</text>
+
+  <path d="M 543 830 V 814 H 760 V 730 H 506 V 360" class="wire two"/>
+  <rect x="530" y="663" width="675" height="58" rx="9" fill="#f6f8fc"/>
+  <text x="548" y="685" font-size="19" font-weight="700">执行端主动发起 HTTPS：领取命令、下载脚本、回传结果</text>
+  <text x="548" y="710" class="small">命令循环间隔 3 秒 · 心跳默认间隔 15 秒 · 中台无需主动连接电脑端口</text>
+
+  <rect x="78" y="862" width="230" height="166" rx="14" class="local-box"/>
+  <text x="100" y="896" class="tag">可选本机窗口</text>
+  <text x="100" y="930" class="node-title">Vue + pywebview</text>
+  <text x="100" y="960" class="body">WebView2 渲染</text>
+  <text x="100" y="988" class="small">只读状态 · 独立进程</text>
+  <text x="100" y="1014" class="small">关闭窗口不停止 worker</text>
+
+  <rect x="350" y="830" width="385" height="174" rx="14" class="local-box"/>
+  <text x="374" y="865" class="tag">PYTHON 3.12 · AGENT 0.3.0</text>
+  <text x="374" y="901" class="node-title">常驻 worker 执行程序</text>
+  <text x="374" y="936" class="body">命令 / 校验 / 授权 / 环境检查</text>
+  <text x="374" y="967" class="body">启动 / 停止 / 超时 / 结果补传</text>
+  <text x="374" y="991" class="small">整机互斥 + Windows Job Object</text>
+
+  <rect x="350" y="1050" width="385" height="88" rx="13" fill="#dceee3" stroke="#a3cbb4"/>
+  <text x="374" y="1084" font-size="21" font-weight="700">SQLite 本机账本 + 运行文件</text>
+  <text x="374" y="1115" class="body">状态 / 结果 / 日志 / 待回传事件</text>
+
+  <rect x="805" y="848" width="380" height="156" rx="14" class="local-box"/>
+  <text x="829" y="883" class="tag">任务脚本子进程</text>
+  <text x="829" y="919" class="node-title">指定 Python / 版本 venv</text>
+  <text x="829" y="950" class="body">parameters.json 传入本轮参数</text>
+  <text x="829" y="979" class="small">标准库 SDK 写结果；采集 stdout/stderr</text>
+
+  <rect x="805" y="1050" width="380" height="88" rx="13" class="local-box"/>
+  <text x="829" y="1085" font-size="20" font-weight="700">电脑上的浏览器 / CSV、Excel、文件</text>
+  <text x="829" y="1115" class="body">业务 API / 数仓（按脚本逻辑调用）</text>
+
+  <path d="M 735 920 H 805" class="wire two"/>
+  <text x="744" y="902" font-size="13" fill="#61718a">启动 / 结果</text>
+  <path d="M 543 1004 V 1050" class="wire two"/>
+  <text x="557" y="1035" font-size="14" fill="#61718a">持久化 / 补传</text>
+  <path d="M 308 981 H 326 V 1094 H 350" class="wire"/>
+  <text x="190" y="1099" class="small">只读本机状态</text>
+  <path d="M 995 1004 V 1050" class="wire"/>
+  <text x="1010" y="1035" font-size="14" fill="#61718a">实际读写 / 调用</text>
+
+  <path d="M 1225 565 H 1254 V 914 H 1300" class="wire"/>
+  <rect x="1300" y="823" width="292" height="177" rx="15" fill="#f0ecfa" stroke="#c3b7dd"/>
+  <text x="1324" y="858" class="tag">外部通知渠道</text>
+  <text x="1324" y="893" class="node-title">钉钉群机器人</text>
+  <text x="1324" y="925" class="body">HTTPS Webhook · 可选加签</text>
+  <text x="1324" y="956" class="small">失败告警；成功通知默认关闭</text>
+  <text x="1324" y="982" class="small">真实群送达仍待联调</text>
+
+  <text x="1300" y="1060" class="small">机器人凭据：Fernet 加密存库</text>
+  <text x="1300" y="1088" class="small">设备令牌：Windows DPAPI 保护</text>
+  <text x="1300" y="1116" class="small">网页登录：会话 Cookie + CSRF</text>
+
+  <line x1="48" y1="1200" x2="1632" y2="1200" stroke="#d7e0eb"/>
+  <text x="48" y="1234" font-size="17" font-weight="700">构建与测试</text>
+  <text x="180" y="1234" class="small">uv / 锁文件　·　pnpm + Vite / TypeScript　·　pytest / Ruff / mypy　·　Vitest / Playwright</text>
+  <text x="48" y="1265" class="small">部署组成：gateway、api、control、postgres 四个常驻容器；migrate 为按需运行的一次性工具。Node.js 用于前端构建。</text>
+</svg>

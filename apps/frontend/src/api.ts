@@ -1,0 +1,96 @@
+import { parseDevice, parseDevicePage, parseOverview, parsePairingCode, parseSession } from './contracts';
+import { parseTask, parsePage, parseVersion, parseRun, parseTaskOverview, parseChannels, parseChannel, parseNotification, parseTestDelivery } from './platformContracts';
+import type { ChannelInput } from './platformContracts';
+import type { ScheduleFilter, TaskInput } from './taskForm';
+import type { Parameter } from './parameters';
+import { validateBasePath } from './basePath';
+
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) { super(message); }
+}
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : '暂时无法连接中台，请检查网络后重试。';
+}
+export function createApi(onUnauthorized: () => void) {
+  const prefix = `${validateBasePath(import.meta.env.BASE_URL)}api`;
+  let csrfToken: string | null = null;
+  async function request<T>(path: string, parser: (value: unknown) => T, options: { signal: AbortSignal; body?: object; login?: boolean; method?: 'POST' | 'PUT'; file?: File }): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (options.body || options.file) {
+      headers['Content-Type'] = options.file ? (options.file.name.toLowerCase().endsWith('.zip') ? 'application/zip' : 'application/octet-stream') : 'application/json';
+      if (!options.login && csrfToken) headers['X-CSRF-Token'] = csrfToken;
+    }
+    const response = await fetch(`${prefix}${path}`, {
+      method: options.method || (options.body || options.file ? 'POST' : 'GET'), credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+      headers, signal: AbortSignal.any([options.signal, AbortSignal.timeout(options.file ? 60000 : 12000)]),
+      ...(options.file ? { body: options.file } : options.body ? { body: JSON.stringify(options.body) } : {}),
+    });
+    if (!response.ok) {
+      if (response.status === 401 && !options.login) { csrfToken = null; onUnauthorized(); }
+      const messages: Record<number, string> = {
+        401: options.login ? '账号或密码不正确，请重试。' : '登录已失效，请重新登录。',
+        403: '请求未通过安全校验，请重新登录后重试。', 404: '记录不存在或已无法访问。',
+        409: '当前状态已变化，或尚未上传脚本版本。请刷新后检查再操作。', 413: '文件过大，请将上传包控制在 20 MiB 以内。',
+        422: '填写内容不符合要求，请检查后重试。', 429: '尝试次数过多，请稍后再试。',
+      };
+      const knownErrors: Record<string, string> = {
+        VERSION_REQUIRED: '请先上传脚本版本，再运行或开启定时。',
+        AGENT_UPGRADE_REQUIRED: '该任务使用运行参数，请先将执行端升级至 0.3.0 或以上。',
+        DEVICE_REVOKED: '执行电脑的连接已撤销，请编辑任务重新选择电脑。',
+        INVALID_PACKAGE: '脚本包校验未通过，请检查 autojobs.json、Python 入口和压缩包路径。',
+        INVALID_WEBHOOK: '钉钉 Webhook 格式不正确，请从群机器人设置中重新复制。',
+        ALREADY_AUTHORIZED: '本轮已进入启动流程，请刷新状态后使用停止操作。',
+        NOTIFICATION_KEY_REQUIRED: '通知服务尚未配置加密密钥，请检查中台部署配置。',
+        NOTIFICATION_KEY_INVALID: '机器人配置暂时无法解密，请核对中台通知加密密钥。',
+        CHANNEL_DISABLED: '请先启用这个机器人，再发送测试通知。',
+      };
+      // 仅识别固定错误码；代理诊断和输入原文不能直接进入页面。
+      let code: unknown;
+      try { code = (await response.json())?.error?.code; } catch { code = null; }
+      throw new ApiError(response.status, (typeof code === 'string' && knownErrors[code]) || messages[response.status] || '中台暂时无法完成请求，请稍后重试。');
+    }
+    try { return parser(response.status === 204 ? null : await response.json()); }
+    catch { throw new ApiError(502, '中台返回的数据格式异常，请稍后重试。'); }
+  }
+  return {
+    clearSession() { csrfToken = null; },
+    async session(signal: AbortSignal) {
+      const session = await request('/auth/session', parseSession, { signal });
+      csrfToken = session.csrf_token;
+      return session.user;
+    },
+    async login(username: string, password: string, signal: AbortSignal) {
+      const session = await request('/auth/login', parseSession, { signal, body: { username, password }, login: true });
+      csrfToken = session.csrf_token;
+      return session.user;
+    },
+    async logout(signal: AbortSignal) {
+      await request('/auth/logout', () => undefined, { signal, body: {} });
+      csrfToken = null;
+    },
+    overview: (signal: AbortSignal) => request('/overview', parseOverview, { signal }),
+    devices: (page: number, signal: AbortSignal) => request(`/devices?page=${page}&page_size=20`, parseDevicePage, { signal }),
+    device: (id: string, signal: AbortSignal) => request(`/devices/${encodeURIComponent(id)}`, parseDevice, { signal }),
+    pairingCode: (name: string, signal: AbortSignal) => request('/devices/pairing-codes', parsePairingCode, { signal, body: { name } }),
+    revoke: (id: string, signal: AbortSignal) => request(`/devices/${encodeURIComponent(id)}/revoke`, parseDevice, { signal, body: {} }),
+    tasks: (page: number, signal: AbortSignal, schedule: ScheduleFilter = 'all') => request(`/tasks?page=${page}&page_size=20&schedule=${schedule}`, parsePage(parseTask), { signal }),
+    task: (id: string, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}`, parseTask, { signal }),
+    saveTask: (id: string | null, body: TaskInput, signal: AbortSignal) => request(id ? `/tasks/${encodeURIComponent(id)}` : '/tasks', parseTask, { signal, body, method: id ? 'PUT' : 'POST' }),
+    upload: (id: string, file: File, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}/versions?filename=${encodeURIComponent(file.name)}`, parseVersion, { signal, file }),
+    versions: (id: string, page: number, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}/versions?page=${page}&page_size=20`, parsePage(parseVersion), { signal }),
+    start: (id: string, operation: 'run' | 'check' | 'prepare', requestId: string, signal: AbortSignal, parameters?: Parameter[]) => request(`/tasks/${encodeURIComponent(id)}/${operation === 'run' ? 'runs' : `environment/${operation}`}`, parseRun, { signal, body: { request_id: requestId, ...(operation === 'run' && parameters !== undefined ? { parameters } : {}) } }),
+    runs: (page: number, filters: { task_id?: string; state?: string; operation?: string }, signal: AbortSignal) => {
+      const query = new URLSearchParams({ page: String(page), page_size: '20' });
+      for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+      return request(`/runs?${query}`, parsePage(parseRun), { signal });
+    },
+    run: (id: string, signal: AbortSignal) => request(`/runs/${encodeURIComponent(id)}`, parseRun, { signal }),
+    controlRun: (id: string, action: 'cancel' | 'stop', signal: AbortSignal) => request(`/runs/${encodeURIComponent(id)}/${action}`, parseRun, { signal, body: {} }),
+    taskOverview: (signal: AbortSignal) => request('/task-overview', parseTaskOverview, { signal }),
+    channels: (signal: AbortSignal) => request('/notifications/channels', parseChannels, { signal }),
+    saveChannel: (id: string | null, body: ChannelInput, signal: AbortSignal) => request(id ? `/notifications/channels/${encodeURIComponent(id)}` : '/notifications/channels', parseChannel, { signal, body, method: id ? 'PUT' : 'POST' }),
+    testChannel: (id: string, signal: AbortSignal) => request(`/notifications/channels/${encodeURIComponent(id)}/test`, parseTestDelivery, { signal, body: {} }),
+    notifications: (page: number, signal: AbortSignal) => request(`/notifications?page=${page}&page_size=20`, parsePage(parseNotification), { signal }),
+  };
+}
+export type Api = ReturnType<typeof createApi>;

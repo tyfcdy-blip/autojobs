@@ -1,0 +1,47 @@
+{
+  "scope": "构建后前端可视验证；HTTP 响应为合成测试边界，不代表真实 PostgreSQL/agent 集成",
+  "engine": "@playwright/test 1.65.1 / Microsoft Edge",
+  "results": [
+    {
+      "scenario": "desktop",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "console_problems": [],
+      "expected_unauthenticated_session": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "horizontal_overflow": false,
+      "overflowing": [],
+      "dialog_keyboard": "passed",
+      "pairing_secret": "masked in screenshot"
+    },
+    {
+      "scenario": "narrow",
+      "viewport": [
+        390,
+        844
+      ],
+      "console_problems": [],
+      "expected_unauthenticated_session": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "horizontal_overflow": false,
+      "overflowing": [
+        {
+          "tag": "BUTTON",
+          "className": "",
+          "right": 426
+        },
+        {
+          "tag": "BUTTON",
+          "className": "",
+          "right": 514
+        }
+      ],
+      "dialog_keyboard": "passed",
+      "pairing_secret": "masked in screenshot"
+    }
+  ]
+}

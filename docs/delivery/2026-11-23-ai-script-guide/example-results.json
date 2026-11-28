@@ -1,0 +1,40 @@
+{
+  "python": "3.12.7",
+  "python_blocks_compiled": 4,
+  "sdk_matches_source": true,
+  "real_package_validation": true,
+  "cases": [
+    {
+      "case": "success",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "existing",
+      "exit_code": 1,
+      "passed": true
+    },
+    {
+      "case": "missing_parameter",
+      "exit_code": 1,
+      "passed": true
+    },
+    {
+      "case": "missing_input",
+      "exit_code": 1,
+      "passed": true
+    },
+    {
+      "case": "cancel",
+      "exit_code": 1,
+      "passed": true
+    },
+    {
+      "case": "columns",
+      "exit_code": 1,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "temporary_data_cleaned": true
+}

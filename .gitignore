@@ -46,3 +46,4 @@ playwright-report/
 !/logs/.gitkeep
 *.log
 .project-config-*.tmp
+.autojobs-install/

@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-23",
+  "mode": "修复与复验",
+  "level": "L1",
+  "result": "确认用户日志是mtime=0对应1970年的旧时间戳告警；后续打包改用manifest创建时间。已上传v2包和其SHA256保持不变，可继续运行安装脚本，由verify_bundle先核验全部负载。",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36，保留既有修改",
+  "files": [
+    "scripts/build_server_bundle.py",
+    "tests/integration/test_server_bundle.py"
+  ],
+  "tests": [
+    {
+      "case": "TIME-01/TIME-02",
+      "command": "apps/backend/.venv/Scripts/python.exe -m pytest tests/integration/test_server_bundle.py -q",
+      "before": {
+        "exit_code": 1,
+        "passed": 22,
+        "failed": 1
+      },
+      "after": {
+        "exit_code": 0,
+        "passed": 23,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "case": "TIME-03",
+      "command": "docker run --rm --network none --read-only --tmpfs /work --mount type=bind,source=<本机独占fixture目录>,target=/input,readonly --entrypoint sh python:3.12-slim-bookworm -c \"tar -xzf /input/smoke.tar.gz -C /work && test -f /work/release/sample.txt && test -f /work/release/manifest.json\"",
+      "exit_code": 0,
+      "result": "实际Linux tar解压成功，无时间戳告警；只使用标准库打包器生成的合成fixture，不访问服务器"
+    },
+    {
+      "command": "apps/backend/.venv/Scripts/python.exe -m ruff check scripts/build_server_bundle.py tests/integration/test_server_bundle.py",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/backend/.venv/Scripts/python.exe -m ruff format --check scripts/build_server_bundle.py tests/integration/test_server_bundle.py",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/backend/.venv/Scripts/python.exe -m compileall -q scripts/build_server_bundle.py tests/integration/test_server_bundle.py",
+      "exit_code": 0
+    }
+  ],
+  "preserved_archive_sha256": "ae548b0dfdc70354ff2f2b16fb793c39788eb4c638574a9266ce0a614d54f005",
+  "defect": "P2 兼容/可操作性告警已修复于后续生成器；现有包mtime为0不改变文件内容或校验摘要。用户日志未出现损坏/读取失败，但服务器解压完整性尚未远程核验。",
+  "git_scope": "仅本任务两处源文件及交付记录；未commit/push、未部署，未覆盖前轮LF修复",
+  "unverified": "用户服务器解压后的实际文件、Python/Docker环境及后续安装；未重跑业务测试，因为归档文件内容和安装器未改动。",
+  "self_check": "有条件通过：本地23项回归/静态/真实Linux解压通过，现场待安装入口校验",
+  "next_gate": "进入已解压目录执行bash install.sh install；入口先执行verify_bundle检查每个负载的存在、大小和SHA256，然后才允许安装。",
+  "notice": "Codex 自检通过不等于开发自测确认、人工代码评审、CI 验证或发布审批通过。"
+}

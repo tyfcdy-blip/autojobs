@@ -16,13 +16,24 @@ const slotLabel = computed(() => {
   return snapshot.value?.worker.online ? '空闲' : '未就绪';
 });
 const workerLabel = computed(() => !fresh.value ? '待确认' : snapshot.value?.worker.online ? '在线' : '离线');
+const cloudLabel = computed(() => {
+  const state = snapshot.value?.cloud?.status;
+  if (!state || state === 'unpaired') return '尚未连接中台';
+  if (!fresh.value) return '中台连接待确认';
+  return {
+    paired: '已配对，等待执行程序启动', connecting: '正在连接中台', connected: '已连接中台',
+    offline: '中台连接离线', revoked: '设备已被撤销，停止上报', error: '中台连接异常，请检查本机记录',
+  }[state];
+});
 </script>
 
 <template>
   <div class="desktop-shell">
     <header class="app-header">
       <div><div class="eyebrow">AUTOJOBS · 本机执行端</div><h1>执行状态</h1>
-        <p class="subtitle">本地验证模式 <span class="separator">/</span> 尚未连接中台</p>
+        <p class="subtitle">本机执行 <span class="separator">/</span> {{ cloudLabel }}</p>
+        <p v-if="snapshot?.cloud?.device_name" class="subtitle">设备：{{ snapshot.cloud.device_name }} · 最近上报：{{ formatTime(snapshot.cloud.last_success_at) }}</p>
+        <p v-if="snapshot?.execution" class="subtitle">任务连接：{{ fresh && snapshot.execution.connected ? '正常' : '待恢复' }}<span v-if="snapshot.execution.error_code"> · {{ snapshot.execution.error_code }}</span></p>
       </div>
       <div class="header-actions">
         <span class="refresh-time">最近读取：{{ formatTime(readAt) }}</span>
@@ -58,7 +69,7 @@ const workerLabel = computed(() => !fresh.value ? '待确认' : snapshot.value?.
           <p v-else class="current-explanation">进程结束且结果核对完成后，才会释放本机执行位置。</p>
         </div>
         <div v-else class="empty-state"><p>{{ snapshot ? '当前没有运行中的任务' : '等待本机状态' }}</p>
-          <span>{{ snapshot?.worker.online ? '执行程序已启动，等待本地队列中的任务。' : '请先启动本机执行程序，窗口会自动更新状态。' }}</span>
+          <span>{{ snapshot?.worker.online ? '执行程序已启动，等待中台或本地队列中的任务。' : '请先启动本机执行程序，窗口会自动更新状态。' }}</span>
         </div>
       </section>
 

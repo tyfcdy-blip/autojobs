@@ -1,0 +1,39 @@
+flowchart TB
+  user["管理员浏览器<br/>Vue 3 · TypeScript · 原生 Fetch<br/>任务 / 定时 / 设备 / 结果 / 环境 / 通知"]
+
+  subgraph server["Linux / Docker Compose 部署拓扑（本机已验证，阿里云待部署）"]
+    tls["外层 HTTPS 入口<br/>域名与证书待配置"]
+    gateway["Nginx 网关<br/>提供 Vue 静态资源 + 代理 /api"]
+    api["API 进程<br/>Python 3.12 · FastAPI · Uvicorn<br/>鉴权 / 任务版本 / 设备接入 / 运行结果"]
+    control["独立 control 进程<br/>每日定时 / 排队过期 / 失联检查<br/>独立通知发送线程"]
+    db[("PostgreSQL 17.12<br/>账号 / 设备 / 定时 / 持久任务队列<br/>脚本包 / 版本 / 结果 / 日志 / 通知")]
+    tls --> gateway
+    gateway --> api
+    api <-->|"SQLAlchemy 2 + psycopg"| db
+    control <-->|"数据库扫描与事务"| db
+  end
+
+  user <-->|"HTTPS：页面与接口"| tls
+
+  subgraph windows["每台 Windows 执行电脑（单机串行执行）"]
+    worker["Python 3.12 Agent 0.3.0<br/>领取命令 / 下载校验 / 启动授权<br/>环境预检 / 停止与超时 / 结果回传"]
+    ledger[("SQLite 本机账本 + 运行文件<br/>状态 / 结果 / 日志 / 待回传事件")]
+    desktop["可选本机状态窗口<br/>Vue 3 + pywebview / WebView2<br/>只读；与 worker 独立进程"]
+    script["任务脚本子进程<br/>指定 Python 或已准备的版本 venv<br/>JSON 参数 + 标准库 SDK 结果协议"]
+    business["执行电脑上的浏览器 / CSV、Excel、文件<br/>业务接口 / 数仓（由脚本访问）"]
+    worker <-->|"持久化与补传"| ledger
+    desktop -->|"只读本机状态"| ledger
+    worker -->|"整机互斥 + Windows Job Object"| script
+    script -->|"结果文件 / 标准输出 / 标准错误"| worker
+    script --> business
+  end
+
+  worker <-->|"Agent 主动发起 HTTPS<br/>命令循环间隔 3 秒；心跳默认间隔 15 秒<br/>下载脚本、上报事件与结果"| tls
+  control -->|"HTTPS Webhook；失败告警，成功通知默认关闭"| ding["钉钉群机器人<br/>真实群送达待联调"]
+
+  classDef pending fill:#fff7e8,stroke:#bf7b18,stroke-dasharray:6 4,color:#76490d;
+  classDef cloud fill:#edf4ff,stroke:#86a7d6,color:#1b355b;
+  classDef local fill:#eaf7f1,stroke:#77ac93,color:#214c3c;
+  class tls pending;
+  class gateway,api,control,db cloud;
+  class worker,ledger,desktop,script,business local;

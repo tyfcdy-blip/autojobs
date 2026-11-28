@@ -1,8 +1,9 @@
-"""本机验证命令；没有远程终端、云端连接或生产任务的隐式启动。"""
+"""本机执行和可选设备配对命令；云端心跳不发起业务任务。"""
 
 from __future__ import annotations
 
 import argparse
+import getpass
 import io
 import json
 import signal
@@ -10,6 +11,7 @@ import sqlite3
 import sys
 import threading
 import uuid
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -19,11 +21,14 @@ from autojobs_agent.status import StatusReader
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="autojobs 本地执行验证；尚未连接云端中台。")
+    parser = argparse.ArgumentParser(description="autojobs 本机执行与可选中台设备监控。")
     parser.add_argument("--state-dir", type=Path, required=True, help="本地运行账本和输出目录")
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="启动本机常驻执行程序")
     serve.add_argument("--once", action="store_true", help="只尝试执行一轮后退出")
+    pair = commands.add_parser("pair", help="使用交互配对码登记此电脑；需要先停止 worker")
+    pair.add_argument("--server-url", required=True, help="HTTPS 中台地址，可含应用路径；本机支持 loopback HTTP")
+    pair.add_argument("--ca-file", type=Path, help="可选的公共 PEM CA 证书文件，仅绑定此设备；不得包含私钥")
     submit = commands.add_parser("submit", help="提交已信任的本地任务声明")
     submit.add_argument("manifest", type=Path)
     submit.add_argument("--run-id", default=None)
@@ -45,6 +50,10 @@ def _print(contents: Any) -> None:
 
 
 def _serve(state_dir: Path, once: bool) -> None:
+    from contextlib import ExitStack
+
+    from autojobs_agent.cloud.execution import RemoteExecution
+    from autojobs_agent.cloud.reporter import DeviceReporter
     from autojobs_agent.runtime import Worker
 
     stopped = threading.Event()
@@ -53,10 +62,32 @@ def _serve(state_dir: Path, once: bool) -> None:
         stopped.set()
 
     previous = signal.signal(signal.SIGINT, stop_handler)
+    def connections() -> ExitStack:
+        stack = ExitStack()
+        try:
+            stack.enter_context(DeviceReporter(state_dir))
+            stack.enter_context(RemoteExecution(state_dir))
+            return stack
+        except BaseException:
+            stack.close()
+            raise
     try:
-        Worker(state_dir).serve(once=once, stop_event=stopped)
+        Worker(state_dir).serve(once=once, stop_event=stopped,
+                               background=connections)
     finally:
         signal.signal(signal.SIGINT, previous)
+
+
+def _pairing_code() -> str:
+    from autojobs_agent.cloud.errors import CloudError
+
+    try:
+        # getpass 在无终端时会退化到回显输入；拒绝这种退化，避免配对码进入日志。
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            return getpass.getpass("请输入中台的一次性配对码（不回显）：")
+    except (getpass.GetPassWarning, EOFError):
+        raise CloudError("INTERACTIVE_INPUT_REQUIRED", "请在交互终端中输入配对码，不支持命令参数或回显输入。") from None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -75,6 +106,10 @@ def main(argv: list[str] | None = None) -> int:
             open_window(state_dir)
         elif options.command == "serve":
             _serve(state_dir, options.once)
+        elif options.command == "pair":
+            from autojobs_agent.cloud.pairing import pair_device
+
+            _print(pair_device(state_dir, options.server_url, _pairing_code, ca_file=options.ca_file))
         elif options.command == "check":
             from autojobs_agent.environment import inspect_environment
 

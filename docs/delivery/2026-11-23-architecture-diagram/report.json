@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-23",
+  "task": "基于当前实现整理技术栈和技术架构图",
+  "mode": "独立审查",
+  "level": "L1：文档与图形交付，不修改业务实现",
+  "baseline": {
+    "branch": "feat/m1-device-monitoring",
+    "commit": "179627cfeeae6d3e405dcf7a22f06689ecebad36",
+    "scope": "含既有未提交及未追踪代码的当前工作区；未覆盖既有修改"
+  },
+  "sources": [
+    "apps/frontend/package.json",
+    "apps/frontend/src/api.ts",
+    "apps/frontend/src/usePolling.ts",
+    "apps/backend/pyproject.toml",
+    "apps/backend/src/autojobs/control.py",
+    "apps/backend/src/autojobs/services/dispatch.py",
+    "apps/backend/src/autojobs/services/notifications.py",
+    "apps/backend/src/autojobs/persistence/operations.py",
+    "apps/agent/pyproject.toml",
+    "apps/agent/src/autojobs_agent/cli.py",
+    "apps/agent/src/autojobs_agent/desktop.py",
+    "apps/agent/src/autojobs_agent/cloud/execution.py",
+    "apps/agent/src/autojobs_agent/runtime.py",
+    "packages/protocol/pyproject.toml",
+    "config/deploy/compose.platform.yml",
+    "config/deploy/nginx.conf"
+  ],
+  "artifacts": [
+    "docs/architecture/diagrams/current-architecture-2026-11-23.svg",
+    "docs/architecture/diagrams/current-architecture-2026-11-23.png",
+    "docs/architecture/diagrams/current-architecture-2026-11-23.mmd"
+  ],
+  "verification": {
+    "svg_xml_parse": "通过",
+    "render": "使用现有 Playwright 与本机 Edge 渲染为 1680x1300 PNG，退出码 0",
+    "visual_review": "已查看 PNG；文字可读，节点和连线未遮挡",
+    "canvas_text_overflows": 0,
+    "initial_renderer_issue": "直接打开 SVG 的首次截图超时；改为内存 HTML 包裹同一 SVG 后成功，未更改业务代码",
+    "source_review": "执行端由只读子任务核验；主任务复核入口、指令轮询及窗口边界，并核验中台、部署和图形",
+    "business_tests": "未重跑；本轮未变更业务代码和配置",
+    "mermaid_render": "未执行 Mermaid 渲染；交付可编辑源文件，展示图为对应的 SVG/PNG"
+  },
+  "not_claimed": ["阿里云部署完成", "公网 HTTPS 已配置", "真实钉钉群送达", "CI 通过", "人工验收或发布审批通过"],
+  "note": "Codex 自检通过不等于开发自测确认、人工代码评审、CI 验证或发布审批通过。"
+}

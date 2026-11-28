@@ -1,0 +1,144 @@
+{
+  "date": "2026-11-23",
+  "task_closure": {
+    "mode": "修复与复验",
+    "level": "L2：跨宿主与容器的安装引导；不改原安装业务逻辑，本轮无生产操作",
+    "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36，保留既有修改，无commit/push",
+    "result": "新增install-container.sh及Python3.6兼容引导；复用原v2镜像Python3.12执行原安装器，不升级系统Python；向已有包补充两文件，不改变其manifest及负载",
+    "changed": [
+      "config/deploy/install-container.sh",
+      "config/deploy/install_container.py",
+      "tests/integration/test_install_container.py",
+      "scripts/build_server_bundle.py",
+      "tests/integration/verify_server_installer.py",
+      "tests/integration/installer_pty_probe.py",
+      "config/deploy/SHARED_DEPLOY.md",
+      "tests/README.md",
+      "docs/README.md",
+      "docs/delivery/2026-11-23-container-installer/"
+    ],
+    "traceability": [
+      {
+        "case": "BOOT-01",
+        "implementation": "bootstrap + 原install_server主体",
+        "evidence": "data/tmp/server-installer-container-20261123-final/",
+        "status": "通过：最终版本完整链路及清理已完成"
+      },
+      {
+        "case": "BOOT-02",
+        "implementation": "verify_payload/image_identity/compose_plugin + shell UTF8",
+        "evidence": "52项引导测试、locale-results.json",
+        "status": "通过"
+      },
+      {
+        "case": "BOOT-03",
+        "implementation": "clean_environment/nginx_directories/probe_runtime/cleanup_probe",
+        "evidence": "固定socket、授权根/重叠拒绝、归属/超时清理单测和实际集成",
+        "status": "通过"
+      },
+      {
+        "case": "BOOT-04",
+        "implementation": "原隐藏getpass/atomic_write逻辑，由镜像root运行",
+        "evidence": "r3真实PTY四次输入/非root属主及权限保留/回退重装",
+        "status": "通过"
+      },
+      {
+        "case": "BOOT-05",
+        "implementation": "打包白名单及两文件补丁",
+        "evidence": "artifact.json；Linux真实sha256sum/tar/bash-n/Python3.6编译",
+        "status": "通过"
+      }
+    ]
+  },
+  "test_evidence": {
+    "plan": "plan.json",
+    "environment": "主机Windows11、backend Python3.12.7；隔离宿主Python3.6.15/Debian buster，安装器镜像Python3.12.16；Docker CLI26.1.4、Compose2.29.1、PostgreSQL17.11、Nginx1.31.1",
+    "data": "独占随机标记的容器/网络/卷、合成管理员密码及旧项目哨兵数据；隔离后自动清理，只用原v2包副本新增引导",
+    "commands": [
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe -m pytest tests/integration/test_install_container.py tests/integration/test_install_server.py tests/integration/test_install_database.py tests/integration/test_install_nginx.py tests/integration/test_server_bundle.py -q",
+        "exit_code": 0,
+        "passed": 201,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe -m ruff check config/deploy/install_container.py tests/integration/test_install_container.py scripts/build_server_bundle.py tests/integration/verify_server_installer.py tests/integration/installer_pty_probe.py",
+        "exit_code": 0
+      },
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe -m ruff format --check --line-length 100 config/deploy/install_container.py tests/integration/test_install_container.py",
+        "exit_code": 0
+      },
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe -m ruff format --check scripts/build_server_bundle.py tests/integration/verify_server_installer.py tests/integration/installer_pty_probe.py",
+        "exit_code": 0
+      },
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe -m compileall -q config/deploy/install_container.py tests/integration/test_install_container.py scripts/build_server_bundle.py tests/integration/verify_server_installer.py tests/integration/installer_pty_probe.py",
+        "exit_code": 0
+      },
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe tests/integration/verify_server_installer.py --bundle-dir data/tmp/AutoJobs-Server-20261123-Installer-v2 --evidence-dir data/tmp/server-installer-direct-regression-20261123",
+        "exit_code": 0,
+        "result": "原入口完整回归通过，含真实Nginx失败恢复；cleanup=true"
+      },
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe tests/integration/verify_server_installer.py --bundle-dir data/tmp/AutoJobs-Server-20261123-Container-Test --evidence-dir data/tmp/server-installer-container-20261123-r3 --container-bootstrap",
+        "exit_code": 0,
+        "result": "旧Python引导真实链路通过；cleanup=true"
+      },
+      {
+        "command": "apps/backend/.venv/Scripts/python.exe tests/integration/verify_server_installer.py --bundle-dir data/tmp/AutoJobs-Server-20261123-Container-Test --evidence-dir data/tmp/server-installer-container-20261123-final --container-bootstrap",
+        "exit_code": 0,
+        "result": "最终补丁旧Python引导完整链路通过；cleanup=true，临时probe容器无残留"
+      },
+      {
+        "command": "docker run --rm --network none --read-only --tmpfs /work:rw --mount type=bind,source=D:/codex/autojobs/data/tmp,target=/input,readonly --workdir /work --entrypoint bash python:3.6.15-slim-buster -c 'cd /input && sha256sum -c AutoJobs-Installer-Python-Fix-20261123.SHA256SUMS.txt && tar -xzf AutoJobs-Installer-Python-Fix-20261123.tar.gz -C /work && bash -n /work/install-container.sh && python -m py_compile /work/install_container.py'",
+        "exit_code": 0,
+        "result": "SHA一致，真实解压无旧时间戳告警，shell及Python3.6编译通过"
+      },
+      {
+        "command": "docker run --rm --network none --read-only --mount type=bind,source=D:/codex/autojobs/data/tmp/AutoJobs-Server-20261123-Container-Test,target=/release,readonly --env LANG=C --env LC_ALL=C --env PYTHONIOENCODING=ascii --entrypoint bash python:3.6.15-slim-buster /release/install-container.sh --help",
+        "exit_code": 0,
+        "result": "强制ASCII环境仍可输出中文帮助；另check在无socket时按预期退出2，详见locale-results.json"
+      }
+    ],
+    "mock_boundary": "单测替换Docker调用/文件异常以验证输入、归属与故障编排；最终业务安装逻辑在真实PG/Nginx/Docker中执行，不以mock代替整链证据。probe超时清理覆盖为单元故障注入，未做真实daemon挂死试验。",
+    "not_applicable": "无业务API/数据库逻辑/UI改动，不重跑前后端全量业务UI、性能或真实通知；这些结果不能由本轮部署验证替代。",
+    "test_image": "仅测试拉取docker.io/library/python:3.6.15-slim-buster，digest sha256:e10aa83604948c6d8d9f72a9a20193d84bb2dbe550b725eb5208387117fde065；生产不拉此镜像，复用原交付3.12镜像。"
+  },
+  "issues_risks": {
+    "fixed": [
+      "P2：宿主Python3.6无法运行原安装器；新增兼容引导，不移除原主体版本保护。",
+      "P2复核：Nginx写挂载授权过宽；增加明确授权根和重叠拒绝。",
+      "P2复核：兼容检查可能残留容器；内部有限超时、唯一名称/标记/镜像核验后清理。",
+      "P2复核：Python3.6 ASCII locale中文输出失败；仅此次进程固定UTF8，实测通过。",
+      "测试夹具：增加PTY失败日志；关闭终端与退出进程之间的窗口不能直接视作超时；PG初始临时socket服务不代表最终服务就绪，改用TCP就绪检查。前两次失败保留r1/r2结果，后续复验通过。",
+      "格式门禁曾失败于新增证据记录行排版，修正后再次检查通过。"
+    ],
+    "open_p0_p1": [],
+    "unverified": [
+      "用户CentOS7内核、SELinux和实际Python3.6.8；本地使用同系列3.6.15",
+      "服务器Compose2.27.1、宿主DockerCLI/插件二进制兼容性，由现场check确认",
+      "定制PG、现有HTTPS站点全部路径/真实业务与真实钉钉",
+      "人工专项评审、CI及生产发布确认"
+    ],
+    "rollback": "引导未执行主体前只导入镜像及运行临时容器；包两新增文件不覆盖旧文件。主体安装/回退保留原规则和备份，使用bash install-container.sh rollback；不删共享数据库卷，不自动删除新库。最终check/install由用户在服务器执行。",
+    "git": "仅本任务文件与记录；既有修改保留；git diff --check通过，无提交/推送/远程操作。"
+  },
+  "quality_status": {
+    "codex_development_complete": true,
+    "test_plan_cases_generated": true,
+    "automated_tests_executed": true,
+    "manual_validation_executed": false,
+    "remaining_unverified": "用户服务器现场及人工门禁",
+    "independent_ai_review": "通过：独立读取最终集成、4次隐藏输入证据和归档，重算哈希确认仅含两个普通文件且与源码一致；无未关闭P0/P1/P2",
+    "ci_passed": "未执行",
+    "developer_final_confirmation": "待用户验收",
+    "human_code_review_passed": "未执行",
+    "production_release_allowed": "未判定；当前仅交付经本地验证的修复入口",
+    "self_check": "有条件通过：201项测试及最终真实集成通过；现场与人工门禁未完成"
+  },
+  "notice": "Codex自检通过不等于开发自测确认、人工代码评审、CI验证或发布审批通过。"
+}

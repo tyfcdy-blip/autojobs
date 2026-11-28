@@ -2,6 +2,8 @@
 
 ## 使用前
 
+运行已经实现的中台和 Windows 执行端，请先看 [M1A 本地联调](m1a-local-development.md)。以下是工程模板初始化工具的使用说明，不会安装产品依赖或创建管理员。
+
 本模板不预装业务框架。初始化和模板测试使用 Python 标准库；Python 版本要求以根 [README](../../README.md) 为准。PowerShell 入口适用于 Windows，其他平台可直接使用 Python 入口。
 
 从项目根目录操作。先阅读 [AGENTS.md](../../AGENTS.md)，检查是否存在原有文件或修改，不使用覆盖复制抹去现有工作。

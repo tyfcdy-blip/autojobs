@@ -1,0 +1,54 @@
+name: autojobs-shared
+
+x-application: &application
+  image: ${AUTOJOBS_SERVER_IMAGE:?需要指定已导入的AutoJobs后端镜像标签}
+  platform: linux/amd64
+  pull_policy: never
+  environment:
+    AUTOJOBS_DATABASE_URL: ${AUTOJOBS_DATABASE_URL:?需要配置AutoJobs独立数据库连接串}
+    AUTOJOBS_DATABASE_SCHEMA: public
+    AUTOJOBS_ALLOWED_ORIGINS: ${AUTOJOBS_ALLOWED_ORIGINS:?需要配置实际HTTPS来源}
+    AUTOJOBS_SECURE_COOKIES: "true"
+    AUTOJOBS_NOTIFICATION_KEY: ${AUTOJOBS_NOTIFICATION_KEY:?需要配置独立通知加密密钥}
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  autojobs-api:
+    <<: *application
+    restart: unless-stopped
+    networks:
+      proxy:
+        aliases:
+          - autojobs-api
+      database: {}
+  autojobs-control:
+    <<: *application
+    command: ["autojobs-server", "control"]
+    restart: unless-stopped
+    networks:
+      - database
+      - notification_egress
+  migrate:
+    <<: *application
+    profiles: ["tools"]
+    command: ["autojobs-server", "migrate"]
+    networks:
+      - database
+
+networks:
+  proxy:
+    external: true
+    name: ${AUTOJOBS_PROXY_NETWORK:?需要填写现有Nginx的Docker网络名称}
+  database:
+    external: true
+    name: ${AUTOJOBS_DATABASE_NETWORK:?需要填写现有PostgreSQL的Docker网络名称}
+  # 控制进程单独出站；即使共享数据库网络为internal，也不依赖或修改其路由策略。
+  notification_egress:
+    driver: bridge

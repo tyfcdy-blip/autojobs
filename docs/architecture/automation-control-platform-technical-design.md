@@ -1,5 +1,9 @@
 # autojobs 自动化脚本控制中台技术方案
 
+2026-11-20 实施更新：完整本地版本进入 Win11 试点，用户负责最终验收。本文保留原选型和设计背景；任务包采用数据库BYTEA、每日时点用标准库、通知独立发送线程等落地差异见 [ADR-0003](../decisions/0003-local-platform-pilot.md)，实际证据见 [交付记录](../delivery/2026-11-20-platform-completion/report.md)。
+
+2026-11-20 参数/导航增量：原“无临时传参”范围已由用户试用反馈调整。复用Task.configuration和Run.snapshot的JSONB保存默认/本轮参数，无数据库迁移；共享包0.2.0统一边界，agent0.3.0通过受控JSON文件向SDK传值。输入输出路径在执行电脑独立Job进程预检，10秒限时；旧端有参数任务提交/派发门禁，无参命令保持旧形状。定时筛选在SQL分页之前完成，Vue沿用原组件和轮询机制。协议细节见 [API契约](../../apps/backend/API_CONTRACT.md)，证据与回滚见 [本轮交付](../delivery/2026-11-20-usability-parameters/report.md)。
+
 版本：0.1；日期：2026-11-19；状态：目标技术方案，路线已获用户同意并开始 M0 本机实施。依据：[PRD v0.1](../product/automation-control-platform-prd.md)、[五张视觉原型](../product/prototypes/v0.1/README.md)、[脚本接入规范](../standards/script-integration.md)。用户已补充：后续主要使用 Python 和 Vue 开发维护。已实现边界与实际锁定版本以 [执行端说明](../../apps/agent/README.md) 和 [M0 交付记录](../delivery/2026-11-19-agent-m0/report.md) 为准；本文其余章节描述目标设计，不代表全部能力、兼容性或上线审批已完成。
 
 ## 1 推荐结论

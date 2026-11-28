@@ -1,0 +1,21 @@
+{
+  "project": "autojobs-install-check-7ce480b865e4",
+  "passed": true,
+  "cleanup": true,
+  "compose": "2.29.1",
+  "nginx": "1.31.1",
+  "postgres": "17.11",
+  "local_socket_overrides_context_environment": true,
+  "unknown_role_collision_refused": true,
+  "nginx_failure_restores_original": true,
+  "admin_hidden_input": true,
+  "install_repeat": true,
+  "concurrent_install_refused": true,
+  "https_and_old_routes": true,
+  "rollback_refusal_preserves_running_services": true,
+  "reinstall_after_rollback": true,
+  "rollback_keeps_new_database": true,
+  "original_configuration_restored": true,
+  "unrelated_database_unchanged": true,
+  "cleanup_failures": []
+}

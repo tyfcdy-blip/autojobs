@@ -1,0 +1,66 @@
+{
+  "mode": "开发后自检",
+  "level": "L1：文档交付，业务代码及协议无变更",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36；保留既有修改",
+  "result": "新增单文件AI脚本接入规范，包含AI执行指令、任务包声明、参数与路径、结果、环境/浏览器/凭据边界、停止清理、重跑、验收、完整CSV参考入口及原样官方SDK；docs/README.md新增入口。",
+  "trace": [
+    {
+      "case": "GUIDE-01",
+      "implementation": "docs/standards/ai-script-integration.md",
+      "evidence": "对照artifacts.py、parameters.py、runtime.py、script_sdk.py及现有参数示例核对",
+      "status": "通过：事实核对与独立只读复核通过"
+    },
+    {
+      "case": "GUIDE-02",
+      "implementation": "verify_examples.py",
+      "evidence": "example-results.json：4个Python块语法通过，内嵌SDK等同源码，真实validate_package通过",
+      "status": "通过"
+    },
+    {
+      "case": "GUIDE-03",
+      "implementation": "文档第8节入口+附录SDK",
+      "evidence": "成功/已有输出/缺参/输入缺失/取消/列数不符6项真实子进程；退出码分别0/1/1/1/1/1；无覆盖和临时文件残留",
+      "status": "通过"
+    }
+  ],
+  "verification": [
+    {
+      "command": "apps/backend/.venv/Scripts/python.exe docs/delivery/2026-11-23-ai-script-guide/verify_examples.py",
+      "exit_code": 0,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "apps/backend/.venv/Scripts/python.exe -m pytest tests/integration/test_parameter_example.py -q",
+      "exit_code": 0,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "apps/backend/.venv/Scripts/python.exe -m ruff check docs/delivery/2026-11-23-ai-script-guide/verify_examples.py",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/backend/.venv/Scripts/python.exe -m ruff format --check docs/delivery/2026-11-23-ai-script-guide/verify_examples.py",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check -- docs/README.md",
+      "exit_code": 0
+    }
+  ],
+  "environment": "Windows11、Python3.12.7、隔离临时目录和合成CSV，不启动worker，不访问生产或外部服务",
+  "defects": "验证脚本初次Lint两处re.S别名提示，改为re.DOTALL后复验通过；无业务缺陷，无未关闭P0/P1",
+  "git_scope": "新增规范、验证计划/脚本/结果/报告，文档导航新增一行；未修改历史草案/业务/配置，未commit/push或部署",
+  "not_applicable": "纯文档，无业务编译/UI/数据库变更；以真实代码块执行和公共包校验替代无关全量构建",
+  "unverified": "真实网站、业务账号、钉钉、目标电脑登录/锁屏与生产业务结果，必须由每个实际任务接入时验收；本轮无需生产操作",
+  "rollback": "文档变更可撤销；不影响平台运行或已有任务",
+  "self_check": "通过：文档事实核对及相关自动化通过，无未关闭P0/P1",
+  "next_gate": "同事按文档生成实际业务脚本后进行隔离自测与最终业务验收",
+  "independent_review": "通过：独立只读复核字段/接口/边界/示例及实际证据；未发现阻断或实质误导问题，不等同人工代码评审",
+  "ci": "未执行",
+  "manual_validation": "未执行；不代表业务人工验收",
+  "notice": "Codex自检通过不等于开发自测确认、人工代码评审、CI验证或发布审批通过。"
+}

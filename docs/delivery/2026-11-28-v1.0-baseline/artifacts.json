@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-28",
+  "prior_commit": "179627cfeeae6d3e405dcf7a22f06689ecebad36",
+  "description": "1.1修改前的现有源码与部署制品索引；源码含部署后补充的文档及示例，不声称整个源码快照与服务器文件逐字节一致。制品保留本地，未将二进制上传Git。",
+  "artifacts": [
+    {
+      "filename": "AutoJobs-Server-20261123-Installer-v2.tar.gz",
+      "bytes": 62366037,
+      "sha256": "ae548b0dfdc70354ff2f2b16fb793c39788eb4c638574a9266ce0a614d54f005"
+    },
+    {
+      "filename": "AutoJobs-Installer-Python-Fix-20261123.tar.gz",
+      "bytes": 7257,
+      "sha256": "23998be8e8bfb160ccc40cb0d3b73734a0268e77b722452a1473006a5ad6b8cb"
+    },
+    {
+      "filename": "AutoJobs-Agent-Cloud-20261123.zip",
+      "bytes": 10571867,
+      "sha256": "2d541bdc7bd5ee1eab277f560a6356d33cbdf8d228e0fc50fae2bf44d007997f"
+    }
+  ]
+}

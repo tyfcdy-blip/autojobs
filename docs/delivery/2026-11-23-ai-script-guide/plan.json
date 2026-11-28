@@ -1,0 +1,13 @@
+{
+  "mode": "开发后自检",
+  "level": "L1：新增脚本作者使用文档，不修改业务、公开接口或运行配置",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36；保留既有修改",
+  "scope": ["一份可脱离仓库发给AI的Markdown规范", "内嵌真实标准库SDK、完整可执行示例及manifest", "更新文档导航，不改历史草案内容"],
+  "cases": [
+    {"id":"GUIDE-01","action":"对照协议及runtime核对包、参数、结果、环境边界","expected":"字段/API均真实存在，不把平台未实现能力写成要求"},
+    {"id":"GUIDE-02","action":"提取文档Python/JSON，比较SDK与源文件，组装并验证ZIP","expected":"代码语法正确，SDK未变造，包可被真实公共校验器接受"},
+    {"id":"GUIDE-03","action":"临时目录真实执行文档示例：成功/同名输出/缺参/输入缺失/停止/格式错误","expected":"返回值与退出码一致，不覆盖已有文件，异常不生成成功输出"}
+  ],
+  "environment": "本机Python3.12，独立临时目录及合成CSV；不启动worker、不连生产或真实网页/钉钉",
+  "not_applicable": "纯文档，无业务构建、UI/数据库/发布改动；真实浏览器、运行机登录和生产业务结果仍待对应任务现场验收"
+}

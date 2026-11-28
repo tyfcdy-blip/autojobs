@@ -1,0 +1,285 @@
+{
+  "date": "2026-11-23",
+  "task_closure": {
+    "task": "将共享服务器上的安装步骤做成可执行脚本，并交付新版完整离线包",
+    "mode": "全过程开发",
+    "level": "L3：自动化涉及新库及既有Nginx配置；本轮仅本地生成、隔离验证，不执行生产操作",
+    "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36；保留既有未提交及未追踪内容；未commit/push",
+    "implemented": [
+      "install.sh：Python3.9+标准库入口",
+      "check/install/start/status/rollback五个命令",
+      "固定本机Docker socket、离线包校验及镜像内容核对",
+      "独立库/普通role归属标记、密码与通知密钥自动生成",
+      "admin_one/admin_two隐藏密码输入，重复运行不重置",
+      "Nginx唯一HTTPS目标、备份、写前复核、失败恢复与漂移拒绝",
+      "安装默认只启动API；网页验收后start验证公网HTTPS再启control",
+      "回退空闲双检、拒绝时恢复原服务、保留数据库与账号",
+      "同目录安装锁、状态600/目录700、重装恢复与新版完整打包"
+    ],
+    "files": [
+      "config/deploy/install.sh",
+      "config/deploy/install_server.py",
+      "config/deploy/install_support.py",
+      "config/deploy/install_runtime.py",
+      "config/deploy/install_database.py",
+      "config/deploy/install_nginx.py",
+      "config/deploy/SHARED_DEPLOY.md",
+      "config/deploy/README.md",
+      "scripts/build_server_bundle.py",
+      "scripts/README.md",
+      "tests/README.md",
+      "docs/README.md",
+      ".gitignore",
+      "tests/integration/test_install_server.py",
+      "tests/integration/test_install_database.py",
+      "tests/integration/test_install_nginx.py",
+      "tests/integration/verify_server_installer.py",
+      "tests/integration/installer_pty_probe.py"
+    ],
+    "traceability": [
+      {
+        "id": "INSTALL-01",
+        "implementation": "install_support.py/install_server.py",
+        "cases": "包污染、缺失/越界/链接、环境覆盖、宿主映射、check只读、旧项目冲突",
+        "actual": "单元及真实Linux检查通过；未知角色拒绝；固定socket覆盖远程context环境",
+        "status": "通过"
+      },
+      {
+        "id": "INSTALL-02",
+        "implementation": "install_nginx.py/patch_site/plan_nginx_change",
+        "cases": "44项解析测试及Nginx1.31.1真实-T；多server、引号注释、include图、歧义拒绝、原文保留",
+        "actual": "解析与真实候选配置通过，目录bind限制已覆盖",
+        "status": "通过"
+      },
+      {
+        "id": "INSTALL-03",
+        "implementation": "install_database.py",
+        "cases": "41项固定新库/role、归属、事务/半失败、超时、SCRAM验证值与脱敏测试；真实PG新库迁移",
+        "actual": "专用普通账号真实登录/迁移成功，未知同名角色拒绝；独立库与无关库保留",
+        "status": "通过"
+      },
+      {
+        "id": "INSTALL-04",
+        "implementation": "install_server.py/install_runtime.py",
+        "cases": "真实Linux完整安装、PTY4次隐藏密码输入、HTTPS页面/API、start/status",
+        "actual": "最终v2确切包通过；无管理员默认密码，install未启control，start才开启",
+        "status": "通过"
+      },
+      {
+        "id": "INSTALL-05",
+        "implementation": "install_server.py/rollback_services/install_support.py",
+        "cases": "真实fcntl持锁、真实nginx-t故障、配置被改拒绝、活动拒绝与竞态恢复、恢复服务失败明示",
+        "actual": "锁拒绝exit2；Nginx失败恢复；有启用计划拒绝回退且服务保持运行；竞态和恢复失败分支单测通过",
+        "status": "通过"
+      },
+      {
+        "id": "INSTALL-06",
+        "implementation": "同一包状态恢复及数据库/Nginx模块",
+        "cases": "重复安装、正常回退、回退后重新安装、原站点/无关库哨兵",
+        "actual": "重复和重装均成功、重装0次密码提示；数据与原配置保留，测试资源清理成功",
+        "status": "通过"
+      },
+      {
+        "id": "INSTALL-07",
+        "implementation": "build_server_bundle.py/manifest",
+        "cases": "23项打包回归；实际归档成员及负载/外层SHA256检查",
+        "actual": "14个负载+manifest；源码一致；原旧包未覆盖",
+        "status": "通过"
+      }
+    ]
+  },
+  "test_evidence": {
+    "plan": "plan.json",
+    "environment": "Windows11主机；独占Linux runner基于python:3.12-slim-bookworm（未读取补丁号）；Docker CLI26.1.4/Compose2.29.1；Nginx1.31.1；PostgreSQL17.11；应用镜像autojobs-server:20261123-shared",
+    "data_and_scope": "独占随机网络、容器与卷；合成管理员密码/任务、临时CA与叶子证书、旧站点路径、无关库哨兵；只有本次新建资源被清理，不修改本机开发库或用户服务器",
+    "commands": [
+      {
+        "command": "$env:PYTHONUTF8='1'; & apps/backend/.venv/Scripts/python.exe -m pytest tests/integration/test_install_server.py tests/integration/test_install_database.py tests/integration/test_install_nginx.py tests/integration/test_server_bundle.py -q",
+        "exit_code": 0,
+        "passed": 149,
+        "failed": 0,
+        "skipped": 0,
+        "evidence": "evidence/unit-tests.txt"
+      },
+      {
+        "command": "$env:PYTHONUTF8='1'; & apps/backend/.venv/Scripts/python.exe tests/integration/verify_server_installer.py --bundle-dir data/tmp/AutoJobs-Server-20261123-Installer-v2 --evidence-dir data/tmp/server-installer-check-20261123-final",
+        "exit_code": 0,
+        "result": "全部矩阵通过，cleanup=true",
+        "evidence": "evidence/results.json",
+        "original_log": "data/tmp/server-installer-check-20261123-final.log"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe -m mypy --python-version 3.9 --platform linux --follow-imports silent config/deploy/install_server.py config/deploy/install_support.py config/deploy/install_runtime.py config/deploy/install_database.py config/deploy/install_nginx.py",
+        "exit_code": 0,
+        "result": "5源码文件通过"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe -m ruff check --target-version py39 --select E4,E7,E9,F,I,B config/deploy/install_server.py config/deploy/install_support.py config/deploy/install_runtime.py config/deploy/install_database.py config/deploy/install_nginx.py tests/integration/test_install_server.py tests/integration/test_install_database.py tests/integration/test_install_nginx.py",
+        "exit_code": 0,
+        "result": "通过；各文件格式检查通过"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe -m compileall -q config/deploy/install_server.py config/deploy/install_support.py config/deploy/install_runtime.py config/deploy/install_database.py config/deploy/install_nginx.py",
+        "exit_code": 0,
+        "result": "编译通过；另外AST feature_version=(3,9)通过"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe scripts/build_server_bundle.py --output data/tmp/AutoJobs-Server-20261123-Installer-v2 --image autojobs-server:20261123-shared --frontend-dir data/tmp/frontend-autojobs-5d64db69",
+        "exit_code": 0,
+        "result": "新包完成，未覆盖旧包",
+        "evidence": "artifact-verification.json"
+      },
+      {
+        "command": "git diff --check -- .gitignore scripts/build_server_bundle.py scripts/README.md tests/README.md docs/README.md",
+        "exit_code": 0,
+        "result": "无空白错误；仅既有换行提示"
+      }
+    ],
+    "fault_boundary": "单测仅模拟外部进程/文件失败边界，核心解析、状态和回退逻辑真实执行。Linux故障轮由测试专用Docker包装器让首次nginx -t读取夹具非法配置，实际Nginx返回失败；没有修改生产脚本或降低断言。竞态恢复服务单测覆盖；真实回退拒绝使用专库内合成启用计划，未派发外部任务。",
+    "tls": "真实HTTPS使用临时CA，start经SSL_CERT_FILE使用标准证书验证；不忽略TLS错误。真实服务器证书尚未验证。",
+    "regression": "复用已有后端镜像和前端产物，业务源码及依赖未修改；本轮覆盖部署/账号/迁移/网页/API直接集成，不重复将前一轮业务全套结果冒充新执行",
+    "not_applicable": "无财务金额/订单/库存功能改动，无存量数据迁移或数据库downgrade。回退是撤销接入并保留独立库，未执行生产恢复或压力测试。"
+  },
+  "issues_and_risks": {
+    "closed_review_findings": [
+      {
+        "severity": "P1",
+        "issue": "预检旧候选可能覆盖期间管理员的站点改动",
+        "fix": "接入前重读include图，写前比对真实原始字节，并校验状态哈希",
+        "retest": "原文漂移拒绝单测及最终真实流程通过"
+      },
+      {
+        "severity": "P1",
+        "issue": "回退遇活动或竞态拒绝后留下服务停止",
+        "fix": "首次先查空闲；停止后复查，拒绝时恢复原运行服务，恢复失败明确报告",
+        "retest": "首次/第二次拒绝与恢复失败单测；真实计划拒绝后API/control保持运行"
+      },
+      {
+        "severity": "P1",
+        "issue": "环境配置漂移或其他目录同project容器可能被接管",
+        "fix": "所有操作核对.env和安装状态；所有非空状态验证working_dir/挂载/片段；start/rollback核对数据库标记",
+        "retest": "漂移及全部phase归属拒绝单测、最终Linux恢复和重装通过"
+      },
+      {
+        "severity": "P1",
+        "issue": "DOCKER_CONTEXT优先级可能使命令指向远程；单文件bind替换后仍读旧inode",
+        "fix": "所有Docker调用固定本机socket并清除覆盖；站点/片段仅接受目录bind",
+        "retest": "环境覆盖和单文件挂载单测；真实context覆盖验证通过"
+      }
+    ],
+    "validation_history": [
+      "初期Linux a/b轮故障包装器未触发，实际安装成功但预期失败断言失败；c/d轮包装器CRLF/shebang问题，均保留results且cleanup=true。修复测试夹具后e轮通过。",
+      "release轮新增拒绝回退夹具误用Device.created_by（真实模型无该字段），修正测试数据后release-v2与final完整通过；未改业务模型。",
+      "主线新增原文字节校验后6项单测失败，原因Windows夹具先写CRLF再用read_text归一化为LF；夹具改为读取原始字节后复验，不放松原文校验。",
+      "首轮mypy在Windows平台报3项fcntl平台错误和2项可空tar成员错误；使用真实目标Linux平台，补显式非文件拒绝及2项测试后，5文件类型检查及149测试通过。"
+    ],
+    "open_defects": "本轮限定实现范围无已知未关闭P0/P1/P2；独立复核同样未发现未关闭阻断",
+    "unverified": [
+      "服务器Python3.9+是否已安装；3.9运行时未实跑，仅语法/类型检查，实际Linux为3.12系列",
+      "服务器Compose2.27.1同版本；本轮真实为2.29.1",
+      "用户定制PG权限/扩展/容量和实际Nginx配置；不能识别时脚本安全拒绝，保留手工说明",
+      "实际公网证书、原有项目全部业务路径、真实脚本和钉钉送达",
+      "生产备份恢复、容量/压力与整机故障演练、人工专项评审、CI"
+    ],
+    "partial_database_boundary": "CREATE DATABASE与COMMENT之间中断不能自动认领，无标记新库会保留并要求核查；不DROP、不重置未知密码",
+    "rollback": "撤回本次入口和服务，保留新库/账号/密钥/备份；有计划或活动先拒绝；无法恢复服务时明确报错，不伪称恢复成功。后续其他管理员改动时不自动覆盖。",
+    "source_scope": "大量前轮未提交改动保留。本轮新增安装模块、相关测试/文档、打包白名单和状态目录忽略规则；未commit/push、未连接生产、未发送真实通知"
+  },
+  "quality_status": {
+    "Codex开发完成": "是，本轮本地脚本及离线包范围",
+    "测试计划用例已生成": "是，plan.json及149项测试/真实Linux矩阵",
+    "自动化测试已执行": "是，单元、静态、实际部署、故障、并发拒绝、回退重装、打包均有记录",
+    "人工验证已执行": "否，PTY自动输入与AI审查不是人工验收",
+    "剩余未验证项": "详见issues_and_risks.unverified，生产环境仍未操作",
+    "独立复核通过": "有条件通过；prefix_compatibility_audit只读核对代码与最终149项日志、真实final结果及包摘要，无未关闭P0/P1/P2",
+    "CI通过": "未执行",
+    "开发最终确认": "待用户最终测试验收",
+    "人工代码评审通过": "未执行",
+    "允许发布": "仅完成脚本交付；生产安装/发布审批未执行，不能由本地测试结果替代",
+    "AI自检结论": "有条件通过：本地任务与关键矩阵完成，生产现场门禁未验证",
+    "下一门禁": "服务器上传新版包并校验，运行check；按用户授权与现场管理流程执行install、网页/旧项目检查、start及业务联调"
+  },
+  "artifacts": {
+    "passed": true,
+    "archive": "data/tmp/AutoJobs-Server-20261123-Installer-v2.tar.gz",
+    "size": 62366037,
+    "sha256": "ae548b0dfdc70354ff2f2b16fb793c39788eb4c638574a9266ce0a614d54f005",
+    "payload_files": 14,
+    "source_files_match": true,
+    "python39_syntax": true,
+    "manifest": {
+      "format_version": 1,
+      "created_at": "2026-11-23T04:03:27.216685+00:00",
+      "image": {
+        "tag": "autojobs-server:20261123-shared",
+        "id": "sha256:13b517af882015b9e2803580a43a979a02398869c22dc6fc6d1bcf9fc3e2f792",
+        "platform": "linux/amd64"
+      },
+      "source": {
+        "base_commit": "179627cfeeae6d3e405dcf7a22f06689ecebad36",
+        "working_tree_dirty": true,
+        "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+      },
+      "files": {
+        ".env.shared.example": {
+          "sha256": "cf8da22f31b8b6d7d4d42bbcce37953aa9dddc25d8ee9e61fae7e90bff0a5cab",
+          "size": 1055
+        },
+        "compose.shared.yml": {
+          "sha256": "2c3f397838dceb5c6c22322faed3aedf95ded984b35d97c05685b66a8002e76c",
+          "size": 1536
+        },
+        "frontend/assets/index-1YAk8xQk.css": {
+          "sha256": "d87387ba799ab7b099a3a04f1de4c9958d1c960e99be0557fa9e74f7fd3406f1",
+          "size": 15690
+        },
+        "frontend/assets/index-7ElloH4d.js": {
+          "sha256": "40b8213f6e5c048c324ef28f0cd72f92e9412d51bf98466369241319b07851e5",
+          "size": 152283
+        },
+        "frontend/index.html": {
+          "sha256": "f5a0254e6f2c6ba2acc9a0efc0230a0471d2fa1755d11c3770094dddef74a65c",
+          "size": 479
+        },
+        "install.sh": {
+          "sha256": "0dba9bb1ce7c50366b5ec573d5e57608d1f278342c6600a84b9c05fbb19c2465",
+          "size": 504
+        },
+        "install_database.py": {
+          "sha256": "1a092279515a6e05aeb139467cdfaf11ab9fa949945c3ea8c6225ad8b4fba7d1",
+          "size": 10593
+        },
+        "install_nginx.py": {
+          "sha256": "19d970be622a8824d031340e84bf34a609590a704b1f6426b36e045b1f8be895",
+          "size": 14861
+        },
+        "install_runtime.py": {
+          "sha256": "d79bdb057e5ecf5e0fcbcf41c301fd71dba9efa3a75f48398e3648e0e5709ff5",
+          "size": 5750
+        },
+        "install_server.py": {
+          "sha256": "a9d4013ff9ca06256116227a2ed51ec06836dff77cb1d310e9ded70ee7911759",
+          "size": 25639
+        },
+        "install_support.py": {
+          "sha256": "2162c520a0c4789b590562264c7d48b0e3e3a70b2a96027bd4e3a49de3e23a34",
+          "size": 8483
+        },
+        "nginx.shared.conf.template": {
+          "sha256": "9dab9313c98f9e4ec11b39ab6483d656572fc9acf2fca02c163fe07a045a88c4",
+          "size": 1460
+        },
+        "server-image.tar": {
+          "sha256": "c4e636d9ccb95c46487d1efcda5d8f690a4b3d1d137031f1ea5c356d802d0aa7",
+          "size": 62759936
+        },
+        "SHARED_DEPLOY.md": {
+          "sha256": "a1293cba3e3765b02488924bcf0e685ab5d86f6ea6fed2a5dd65cbc5a7df7354",
+          "size": 16146
+        }
+      },
+      "checksum_scope": "files 包含所有负载文件；manifest.json 自身由外层归档校验覆盖"
+    }
+  },
+  "notice": "Codex 自检通过不等于开发自测确认、人工代码评审、CI 验证或发布审批通过。"
+}

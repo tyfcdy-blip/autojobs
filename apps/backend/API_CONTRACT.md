@@ -1,0 +1,44 @@
+# 本地完整平台接口 v0.3
+
+所有路径以 `/api` 开头。管理员 JSON 写入沿用 Cookie、Origin 和 X-CSRF-Token。设备沿用 Bearer。错误沿用 `{error:{code,message}}`。时间 ISO UTC，显示/计划 Asia/Shanghai。列表 `{items,total,page,page_size}`，page从1、page_size默认20最大100。
+
+## 任务与版本
+
+- GET /tasks；GET /tasks/{id}；POST /tasks（201）；PUT /tasks/{id}。列表支持 `schedule=all|configured|enabled|paused`，默认 all；configured 为已配置时间，enabled/paused 为其中已开启/已暂停。先筛选再计数和分页。
+- 创建/更新完整字段：`name:string(1..80), device_id:UUID, python:Windows绝对python.exe路径, queue_timeout_seconds:number(1..31536000), timeout_seconds:number(默认86400), stop_grace_seconds:number(默认10,0..300), notify_success:boolean=false, schedule_times:string[]=[], schedule_enabled:boolean=false`。时间为唯一 HH:mm，每日最多24个。更新不改变在途快照。没有删除真实历史的接口。
+- 创建/更新另支持 `parameters:TaskParameter[]=[]`。TaskParameter 为 `{name,kind,value}`；name 为至多64字符ASCII标识符；kind 为 `string|number|boolean|input_file|input_directory|output_file|output_directory`；value 严格匹配类型，number须有限，整数（含整值float）限±9007199254740991，文本至多2048字符。列表最多64项，名称唯一，UTF-8 JSON总大小最多32KiB。路径须为执行电脑上的普通 Windows 绝对路径，允许普通UNC共享，禁止设备路径、ADS、保留名、向上跳转和控制字符。通用参数不用于凭据，参数保存在任务及历史运行中。
+- Task响应：以上字段加 `id, device_name, created_at, updated_at, current_version:Version|null, environment:object|null, next_scheduled_at:ISO|null`。旧记录缺参数时返回 `parameters:[]`。参数变化使旧环境报告失效，迟到报告只有在版本、设备、Python和参数仍一致时才回填。
+- 更新任务时省略parameters会保留已保存参数，兼容尚未支持该字段的客户端；显式传`[]`才清空。创建任务时省略仍为`[]`。
+- POST /tasks/{id}/versions?filename=example.py，原始二进制body，Content-Type application/octet-stream（.py）或application/zip（.zip），201返回Version。ZIP根目录autojobs.json包含protocol_version/entrypoint/requirements/required_files/browser_executable；.py自动生成无依赖manifest。版本响应`{id,task_id,filename,sha256,size_bytes,manifest,created_at}`。GET /tasks/{id}/versions分页。20MiB压缩上限，100MiB解压，1000文件。
+- POST /tasks/{id}/runs `{request_id:UUID, parameters?:TaskParameter[]}` 201返回Run；手动运行也排队。省略（或null）用任务默认；传入数组是完整本轮副本，`[]` 为本轮清空，不修改默认。相同request_id重试复用原运行；改变显式覆盖内容返回409 REQUEST_CONFLICT。任务默认后来改变不影响原请求或已排队快照。
+- POST /tasks/{id}/environment/check 或 /prepare，仅 `{request_id:UUID}`，禁止传 parameters；检查及准备使用任务默认参数。prepare建独立版本venv，不原地改指定Python。
+- 有参数的任务可以保存到旧设备，但提交运行/环境操作要求执行端至少0.3.0，否则409 AGENT_UPGRADE_REQUIRED。定时遇到旧端将本轮记failed并继续其他任务；已超过排队时限仍记missed。排队后降级在派发时复查，未授权运行明确失败；已授权运行保持占位等待真实结果，不因版本变化推定结束。
+
+## 运行
+
+- GET /runs（可选task_id, state, operation=run|check|prepare）；GET /runs/{id}；POST /runs/{id}/cancel `{}`；POST /runs/{id}/stop `{}`。
+- Run响应`{id,task_id,task_name,device_id,version_id,operation,state,source,requested_at,scheduled_for,queue_deadline_at,started_at,finished_at,stop_requested,message,error_code,result,logs,parameters}`。parameters为本轮冻结的有效参数；历史缺字段返回空数组。
+- state：queued,starting,running,stopping,reconciling,succeeded,failed,queue_expired,cancelled,stopped,timed_out,missed。source manual|schedule。失败不自动重跑。取消只对尚未授权运行；停止要求实际回执。logs最多32768字符尾部；结果最大1MiB，须脚本脱敏。
+- GET /task-overview -> `{tasks_total, schedules_enabled, runs_queued, runs_active, runs_succeeded, runs_failed}`。
+
+## 通知
+
+- GET /notifications/channels -> `{items:[Channel]}`；POST /notifications/channels；PUT /notifications/channels/{id}。
+- 输入`{name:string,webhook:string,secret:string|null,enabled:boolean}`；编辑webhook/secret省略表示保留，secret空字符串清除。只接受https://oapi.dingtalk.com/robot/send?access_token=...，不跟随重定向。
+- Channel响应`{id,name,enabled,webhook_configured,secret_configured,created_at}`，不回传秘密。
+- POST /notifications/channels/{id}/test `{}` 创建发送记录，返回`{id,state}`；不在API线程直接发送。
+- GET /notifications?page=1&page_size=20 ->分页记录`{id,channel_id,run_id,kind,state,attempts,message,last_error,created_at,sent_at,next_attempt_at}`；state pending|sending|sent|failed。未配置机器人时保留unconfigured记录，配置后新告警开始投递，不悄悄补发所有历史。
+
+## 执行端冻结协议
+
+- GET /agent/commands -> `{command:null|{run_id,task_id,operation,version_id,package_sha256,python,queue_deadline_at,timeout_seconds,stop_grace_seconds,manifest}}`。重复领取返回同一轮；run_id即命令唯一标识。
+- 仅有非空参数的命令增加 `parameters:TaskParameter[]`，要求agent>=0.3.0；无参命令完全省略该字段，兼容0.2端的严格未知字段校验。参数独立于不可变包manifest，wire protocol_version仍为0.1；共享Python包版本为0.2.0。输入/输出路径由执行端当前用户检查，输出目录/输出文件父目录需已存在；中台不读取管理员浏览器所在电脑的业务文件。
+- GET /agent/packages/{version_id} -> ZIP，仅任务绑定或该设备历史运行快照有权下载。
+- POST /agent/runs/{run_id}/authorize `{}` -> `{authorized:boolean,stop_requested:boolean,expires_at:ISO|null}`。授权有效期30秒；首次授权必须在队列截止前，授权后禁止仅凭过期释放占用。
+- GET /agent/runs/{run_id} -> `{state,stop_requested}`。
+- POST /agent/runs/{run_id}/events `{sequence:positive int,state,detail:{message,error_code,exit_code,result,started_at,finished_at,process_exited:boolean},logs:string}` -> `{accepted_sequence}`。detail可省略未适用字段。sequence使用本机持久Journal序号，同轮递增允许有间隙。重复事件必须内容一致；晚到旧事件不倒退状态。终态必须process_exited=true，无结果不伪装成功；未启动失败也明确true。
+- 环境操作同一队列、同一授权、同一账本，终态result保存环境检查/准备报告。prepare成功result必须包含`python`字符串(准备后的解释器路径)，后续业务run使用该版本已准备环境。
+
+## 测试追踪
+
+后端覆盖：任务字段/快照、ZIP路径穿越、管理员/设备越权、重复提交、双领取/取消授权竞争、终态去重、失联不释放、计划暂停/跨时点漏跑、环境结果绑定、通知签名/错误/重试上限、迁移保留账号和回滚。真实PostgreSQL随机schema，外部钉钉使用stub，无真实群发送。

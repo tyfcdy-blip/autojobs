@@ -1,0 +1,21 @@
+# 仅本机隔离开发数据库；云端发布配置在后续部署阶段单独验收。
+name: autojobs-m1a-local
+services:
+  postgres:
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_USER: autojobs_local
+      POSTGRES_DB: autojobs_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在本地环境文件中设置随机数据库密码}
+    ports:
+      - "127.0.0.1:${AUTOJOBS_PG_PORT:-54329}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 30s
+volumes:
+  postgres-data:

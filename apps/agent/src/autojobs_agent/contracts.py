@@ -6,8 +6,12 @@ import json
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+from autojobs_protocol.artifacts import RunCommand
+from autojobs_protocol.parameters import TaskParameter, validate_parameters
 from packaging.requirements import InvalidRequirement, Requirement
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from autojobs_agent.windows.files import snapshot_lock
 
 MAX_RESULT_BYTES = 1024 * 1024
 MAX_MANIFEST_BYTES = 64 * 1024
@@ -67,11 +71,12 @@ def require_plain_path(path: Path) -> Path:
 
 
 def read_json_file(path: Path, *, limit: int) -> Any:
-    source = require_plain_path(path)
-    if not source.is_file():
-        raise ProtocolError("FILE_MISSING", "指定文件不存在或不是普通文件。")
-    with source.open("rb") as stream:
-        payload = stream.read(limit + 1)
+    with snapshot_lock(path):
+        source = require_plain_path(path)
+        if not source.is_file():
+            raise ProtocolError("FILE_MISSING", "指定文件不存在或不是普通文件。")
+        with source.open("rb") as stream:
+            payload = stream.read(limit + 1)
     return parse_json(payload, limit=limit)
 
 
@@ -132,6 +137,11 @@ class RunRequest(BaseModel):
     run_id: Identifier
     task_root: str
     manifest: TaskManifest
+    operation: Literal["run", "check", "prepare"] = "run"
+    remote: RunCommand | None = None
+    parameters: list[TaskParameter] = Field(default_factory=list)
+
+    _parameters = field_validator("parameters")(validate_parameters)
 
     @field_validator("task_root")
     @classmethod

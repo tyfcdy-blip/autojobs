@@ -28,6 +28,21 @@ function start(getStatus = vi.fn().mockResolvedValue(makeSnapshot())) {
 }
 
 describe('本机只读窗口', () => {
+  it.each([
+    ['paired', '已配对，等待执行程序启动'], ['connecting', '正在连接中台'],
+    ['connected', '已连接中台'], ['offline', '中台连接离线'],
+    ['revoked', '设备已被撤销，停止上报'], ['error', '中台连接异常'],
+  ] as const)('UI-M1A 真实 %s 连接状态可见，待回传事件不冒充已上报', async (status, label) => {
+    start(vi.fn().mockResolvedValue(makeSnapshot({ pending_event_count: 3, cloud: {
+      status, device_id: 'test-device', device_name: '隔离测试电脑', server_url: 'http://127.0.0.1',
+      last_success_at: null, updated_at: 1795064400, offline_after_seconds: 60, error_code: null,
+    } })));
+    await flushPromises();
+    expect(wrapper!.text()).toContain(label);
+    expect(wrapper!.text()).toContain('隔离测试电脑');
+    expect(wrapper!.text()).toContain('本地保存，尚未上报中台');
+    expect(wrapper!.text()).not.toContain('尚未连接中台');
+  });
   it('UI-01 桥未建立时不显示正常连接或假任务', async () => {
     wrapper = mount(App);
     await flushPromises();
@@ -126,6 +141,16 @@ describe('本机只读窗口', () => {
 });
 
 describe('宿主快照边界', () => {
+  it('任务连接异常可见且不提供任务控制按钮', async () => {
+    start(vi.fn().mockResolvedValue(makeSnapshot({ execution: { connected: false, checked_at: 1700000000, error_code: 'COMMAND_REJECTED' } })));
+    await flushPromises();
+    expect(wrapper!.text()).toContain('任务连接：待恢复');
+    expect(wrapper!.text()).toContain('COMMAND_REJECTED');
+    expect(wrapper!.text()).not.toContain('立即运行');
+  });
+  it('拒绝非法任务连接快照', () => {
+    expect(() => parseSnapshot({ ...makeSnapshot(), execution: { connected: 'yes', checked_at: 3, error_code: null } })).toThrow('INVALID_EXECUTION_SNAPSHOT');
+  });
   it.each([
     { pending_event_count: -1 }, { pending_event_count: 1.5 },
     { active_run: makeRun({ state: 'unknown' as Run['state'] }) },

@@ -1,0 +1,65 @@
+name: autojobs-platform
+
+x-application: &application
+  image: autojobs-server:local
+  build:
+    context: ../..
+    dockerfile: config/deploy/Dockerfile.backend
+  environment:
+    AUTOJOBS_DATABASE_URL: ${AUTOJOBS_DATABASE_URL:?需要配置容器内PostgreSQL连接串}
+    AUTOJOBS_ALLOWED_ORIGINS: ${AUTOJOBS_ALLOWED_ORIGINS:?需要配置实际访问来源}
+    AUTOJOBS_SECURE_COOKIES: ${AUTOJOBS_SECURE_COOKIES:-true}
+    AUTOJOBS_NOTIFICATION_KEY: ${AUTOJOBS_NOTIFICATION_KEY:?需要配置独立通知加密密钥}
+  depends_on:
+    postgres:
+      condition: service_healthy
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  postgres:
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_USER: autojobs
+      POSTGRES_DB: autojobs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?需要随机数据库密码}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autojobs -d autojobs"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  migrate:
+    <<: *application
+    profiles: ["tools"]
+    command: ["autojobs-server", "migrate"]
+  api:
+    <<: *application
+    restart: unless-stopped
+  control:
+    <<: *application
+    command: ["autojobs-server", "control"]
+    restart: unless-stopped
+  gateway:
+    image: autojobs-console:local
+    build:
+      context: ../..
+      dockerfile: config/deploy/Dockerfile.frontend
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${AUTOJOBS_HTTP_PORT:-8080}:8080"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  postgres-data:

@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>AutoJobs 网页填表示例</title>
+<style>body{font:20px system-ui;background:#eef3f7;color:#173349;max-width:760px;margin:80px auto}main{background:white;padding:40px;border-radius:16px}label{display:block;margin:24px 0}input,button{font:inherit;padding:12px;border:1px solid #abc;border-radius:6px}button{background:#176b85;color:white;cursor:pointer}output{display:block;font-size:40px;margin-top:30px}</style>
+<main><h1>网页填表与结果读取</h1><p>此页面仅存在于本次任务包，没有外部网络请求。</p>
+<form id="calculator"><label>第一个整数 <input id="left" type="number" required step="1"></label><label>第二个整数 <input id="right" type="number" required step="1"></label><button id="calculate">计算相加结果</button></form>
+<output id="answer" data-ready="0">等待输入</output></main>
+<script>document.querySelector('#calculator').addEventListener('submit',event=>{event.preventDefault();const answer=document.querySelector('#answer');answer.textContent=Number(document.querySelector('#left').value)+Number(document.querySelector('#right').value);answer.dataset.ready='1';});</script></html>

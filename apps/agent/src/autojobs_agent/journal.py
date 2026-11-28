@@ -197,11 +197,16 @@ class Journal:
         return self._event(connection, run_id)
 
     def enqueue(
-        self, *, run_id: str, task_id: str, request: dict[str, Any], queue_timeout_seconds: float
+        self, *, run_id: str, task_id: str, request: dict[str, Any], queue_timeout_seconds: float,
+        rejection: tuple[str, str] | None = None,
     ) -> dict[str, Any]:
         _identifier(run_id)
         _identifier(task_id)
         encoded = _json(request)
+        if rejection is not None:
+            _identifier(rejection[0])
+            if not rejection[1].strip() or len(rejection[1]) > 4096:
+                raise JournalError("拒绝说明必须非空且不超过 4096 字符。")
         if (
             isinstance(queue_timeout_seconds, bool)
             or not isinstance(queue_timeout_seconds, (int, float))
@@ -229,6 +234,10 @@ class Journal:
                 VALUES(?,?,?,?,'queued',?,?)""",
                 (run_id, task_id, encoded, queue_timeout_seconds, now, deadline),
             )
+            if rejection is not None:
+                # 分发校验失败与记录同事务，任何 Worker 都不能领取到无效包。
+                return self._change(connection, run_id, "failed", finished_at=now,
+                                    error_code=rejection[0], message=rejection[1])
             return self._event(connection, run_id)
 
     def get(self, run_id: str) -> dict[str, Any]:
@@ -405,13 +414,14 @@ class Journal:
                 )
             return len(rows)
 
-    def pending_events(self, limit: int = 100) -> list[dict[str, Any]]:
+    def pending_events(self, limit: int = 100, *, remote_only: bool = False) -> list[dict[str, Any]]:
         _limit(limit)
         with self._transaction(write=False) as connection:
             records = []
+            remote_filter = " AND run_id IN (SELECT run_id FROM runs WHERE json_extract(request_json,'$.remote') IS NOT NULL)" if remote_only else ""
             for row in connection.execute(
-                """SELECT event_id,run_id,state,occurred_at,payload_json
-                FROM events WHERE acknowledged_at IS NULL ORDER BY event_id LIMIT ?""",
+                "SELECT event_id,run_id,state,occurred_at,payload_json "
+                f"FROM events WHERE acknowledged_at IS NULL{remote_filter} ORDER BY event_id LIMIT ?",
                 (limit,),
             ):
                 record = dict(row)

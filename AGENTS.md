@@ -12,7 +12,7 @@
 
 ## 2. 当前项目事实
 
-- 本仓库包含工程模板、产品/技术文档，以及 `apps/agent/` 中已实现的 M0 本机执行端（Python 3.12、SQLite、Windows Job、pywebview/Vue）。用户已确认 Python/Vue 路线并授权开发；云端 FastAPI/PostgreSQL、生产定时、分发与钉钉仍未实现。需求入口为 `docs/product/automation-control-platform-prd.md`；当前执行端状态和命令以 `apps/agent/README.md` 为准。文档中其他“建议”和“待确认”不视为已完成验证。
+- 本仓库包含工程模板、产品/技术文档，以及完整本地试点平台：`apps/agent/` 为 Python 3.12/SQLite/Windows Job/pywebview/Vue 执行端；`apps/backend/` 为 FastAPI/PostgreSQL API 和独立 control；`apps/frontend/` 为 Vue 中台。已实现任务包、远程运行、每日定时、队列/停止/超时、环境检查和独立 venv 准备、结果日志、钉钉配置及发送记录。两个独立账号均管理员。用户指定本轮在当前 Win11 本地测试，最终由用户验收。入口为 PRD、`apps/backend/API_CONTRACT.md` 和 `docs/runbooks/platform-local-acceptance.md`；证据见 `docs/delivery/2026-11-20-platform-completion/`。真实群送达、真实业务效果、整机锁屏/重启和云端部署未验证，不以本地结果冒充生产通过。
 - `project.config.json` 是项目元数据、技术栈决策和验证命令的登记入口。`null` 表示技术栈未选定，空命令数组表示尚未登记，不等于验证通过。
 - 模板工具仍使用 Python 3.11 或以上版本的标准库，无第三方依赖；执行端另在 `apps/agent/pyproject.toml`、`uv.lock` 锁定 Python 3.12 环境；本机 Vue 窗口依赖在 `apps/agent/desktop-ui/`。不把模板工具与业务依赖混为一套。
 - 根目录 `README.md` 是人类入口；`docs/README.md` 是规范和文档导航。技术栈、目录或执行命令变更时同步维护事实。

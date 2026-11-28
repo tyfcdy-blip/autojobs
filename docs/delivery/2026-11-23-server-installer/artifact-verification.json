@@ -1,0 +1,82 @@
+{
+  "passed": true,
+  "archive": "data/tmp/AutoJobs-Server-20261123-Installer-v2.tar.gz",
+  "size": 62366037,
+  "sha256": "ae548b0dfdc70354ff2f2b16fb793c39788eb4c638574a9266ce0a614d54f005",
+  "payload_files": 14,
+  "source_files_match": true,
+  "python39_syntax": true,
+  "manifest": {
+    "format_version": 1,
+    "created_at": "2026-11-23T04:03:27.216685+00:00",
+    "image": {
+      "tag": "autojobs-server:20261123-shared",
+      "id": "sha256:13b517af882015b9e2803580a43a979a02398869c22dc6fc6d1bcf9fc3e2f792",
+      "platform": "linux/amd64"
+    },
+    "source": {
+      "base_commit": "179627cfeeae6d3e405dcf7a22f06689ecebad36",
+      "working_tree_dirty": true,
+      "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+    },
+    "files": {
+      ".env.shared.example": {
+        "sha256": "cf8da22f31b8b6d7d4d42bbcce37953aa9dddc25d8ee9e61fae7e90bff0a5cab",
+        "size": 1055
+      },
+      "compose.shared.yml": {
+        "sha256": "2c3f397838dceb5c6c22322faed3aedf95ded984b35d97c05685b66a8002e76c",
+        "size": 1536
+      },
+      "frontend/assets/index-1YAk8xQk.css": {
+        "sha256": "d87387ba799ab7b099a3a04f1de4c9958d1c960e99be0557fa9e74f7fd3406f1",
+        "size": 15690
+      },
+      "frontend/assets/index-7ElloH4d.js": {
+        "sha256": "40b8213f6e5c048c324ef28f0cd72f92e9412d51bf98466369241319b07851e5",
+        "size": 152283
+      },
+      "frontend/index.html": {
+        "sha256": "f5a0254e6f2c6ba2acc9a0efc0230a0471d2fa1755d11c3770094dddef74a65c",
+        "size": 479
+      },
+      "install.sh": {
+        "sha256": "0dba9bb1ce7c50366b5ec573d5e57608d1f278342c6600a84b9c05fbb19c2465",
+        "size": 504
+      },
+      "install_database.py": {
+        "sha256": "1a092279515a6e05aeb139467cdfaf11ab9fa949945c3ea8c6225ad8b4fba7d1",
+        "size": 10593
+      },
+      "install_nginx.py": {
+        "sha256": "19d970be622a8824d031340e84bf34a609590a704b1f6426b36e045b1f8be895",
+        "size": 14861
+      },
+      "install_runtime.py": {
+        "sha256": "d79bdb057e5ecf5e0fcbcf41c301fd71dba9efa3a75f48398e3648e0e5709ff5",
+        "size": 5750
+      },
+      "install_server.py": {
+        "sha256": "a9d4013ff9ca06256116227a2ed51ec06836dff77cb1d310e9ded70ee7911759",
+        "size": 25639
+      },
+      "install_support.py": {
+        "sha256": "2162c520a0c4789b590562264c7d48b0e3e3a70b2a96027bd4e3a49de3e23a34",
+        "size": 8483
+      },
+      "nginx.shared.conf.template": {
+        "sha256": "9dab9313c98f9e4ec11b39ab6483d656572fc9acf2fca02c163fe07a045a88c4",
+        "size": 1460
+      },
+      "server-image.tar": {
+        "sha256": "c4e636d9ccb95c46487d1efcda5d8f690a4b3d1d137031f1ea5c356d802d0aa7",
+        "size": 62759936
+      },
+      "SHARED_DEPLOY.md": {
+        "sha256": "a1293cba3e3765b02488924bcf0e685ab5d86f6ea6fed2a5dd65cbc5a7df7354",
+        "size": 16146
+      }
+    },
+    "checksum_scope": "files 包含所有负载文件；manifest.json 自身由外层归档校验覆盖"
+  }
+}

@@ -1,0 +1,280 @@
+"""加密机器人配置、事务内告警去重和有界投递。"""
+
+import base64
+import hashlib
+import hmac
+import json
+import re
+import time
+from datetime import datetime, timedelta
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from autojobs.api.operation_models import ChannelInput
+from autojobs.errors import ServiceError
+from autojobs.persistence.models import User, new_id
+from autojobs.persistence.operations import Notification, NotificationChannel, Run
+from autojobs.services.auth import audit
+from autojobs.settings import Settings
+
+
+def cipher(settings: Settings) -> Fernet:
+    try:
+        if settings.notification_key is None:
+            raise ValueError
+        return Fernet(settings.notification_key.get_secret_value().encode())
+    except ValueError:
+        raise ServiceError(
+            503, "NOTIFICATION_KEY_REQUIRED", "请先配置通知加密密钥，再维护机器人。"
+        ) from None
+
+
+def decode(channel: NotificationChannel, settings: Settings) -> dict[str, str]:
+    try:
+        return json.loads(cipher(settings).decrypt(channel.encrypted.encode()))
+    except (InvalidToken, ValueError):
+        raise ServiceError(
+            503, "NOTIFICATION_KEY_INVALID", "机器人配置无法解密，请核对通知密钥。"
+        ) from None
+
+
+def validate_webhook(value: str) -> None:
+    try:
+        url = urlsplit(value)
+        query = parse_qs(url.query, strict_parsing=True)
+        valid = (
+            url.scheme == "https"
+            and url.hostname == "oapi.dingtalk.com"
+            and url.port in (None, 443)
+            and url.path == "/robot/send"
+            and not url.username
+            and not url.password
+            and not url.fragment
+            and set(query) == {"access_token"}
+            and len(query["access_token"]) == 1
+            and re.fullmatch(r"[A-Za-z0-9_-]{16,256}", query["access_token"][0])
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ServiceError(422, "INVALID_WEBHOOK", "需要有效的钉钉自定义机器人 HTTPS Webhook。")
+
+
+def channel_view(channel: NotificationChannel) -> dict[str, Any]:
+    return {
+        "id": channel.id,
+        "name": channel.name,
+        "enabled": channel.enabled,
+        "webhook_configured": True,
+        "secret_configured": channel.secret_configured,
+        "created_at": channel.created_at,
+    }
+
+
+def get_channel(db: Session, channel_id: str) -> NotificationChannel:
+    channel = db.get(NotificationChannel, channel_id)
+    if channel is None:
+        raise ServiceError(404, "CHANNEL_NOT_FOUND", "机器人不存在。")
+    return channel
+
+
+def save_channel(
+    db: Session,
+    body: ChannelInput,
+    settings: Settings,
+    user: User,
+    now: datetime,
+    channel_id: str | None = None,
+) -> NotificationChannel:
+    encryption = cipher(settings)
+    channel = get_channel(db, channel_id) if channel_id else NotificationChannel(created_at=now)
+    previous = decode(channel, settings) if channel_id else {}
+    webhook = body.webhook if body.webhook is not None else previous.get("webhook", "")
+    secret = body.secret if body.secret is not None else previous.get("secret", "")
+    validate_webhook(webhook)
+    channel.name, channel.enabled = body.name, body.enabled
+    channel.secret_configured = bool(secret)
+    channel.encrypted = encryption.encrypt(
+        json.dumps({"webhook": webhook, "secret": secret}).encode()
+    ).decode()
+    db.add(channel)
+    db.flush()
+    audit(db, now, "robot_saved", user.id, channel.id)
+    db.commit()
+    return channel
+
+
+def redact(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: "[已隐藏]"
+            if re.search(r"password|token|cookie|secret|authorization|webhook", key, re.I)
+            else redact(child)
+            for key, child in value.items()
+        }
+    if isinstance(value, list):
+        return [redact(child) for child in value]
+    if isinstance(value, str):
+        return re.sub(
+            r"(?i)(access_token|password|secret|token)\s*[=:]\s*[^\s,;&]+", r"\1=[已隐藏]", value
+        )
+    return value
+
+
+def enqueue_notification(
+    db: Session, event_key: str, kind: str, message: str, now: datetime, run_id: str | None = None
+) -> None:
+    channels = db.scalars(
+        select(NotificationChannel).where(NotificationChannel.enabled.is_(True))
+    ).all()
+    targets: list[NotificationChannel | None] = list(channels) or [None]
+    for channel in targets:
+        key = event_key + ":" + (channel.id if channel else "unconfigured")
+        if db.scalar(select(Notification.id).where(Notification.event_key == key)):
+            continue
+        db.add(
+            Notification(
+                event_key=key,
+                channel_id=channel.id if channel else None,
+                run_id=run_id,
+                kind=kind,
+                state="pending" if channel else "unconfigured",
+                message=str(redact(message))[:12000],
+                created_at=now,
+                next_attempt_at=now,
+            )
+        )
+
+
+def notify_run(db: Session, run: Run, now: datetime) -> None:
+    if run.state in ("cancelled", "stopped") or (
+        run.state == "succeeded"
+        and (run.operation != "run" or not run.snapshot.get("notify_success"))
+    ):
+        return
+    payload = json.dumps(redact(run.result), ensure_ascii=False) if run.result else ""
+    state_name = {
+        "succeeded": "成功",
+        "failed": "失败",
+        "queue_expired": "排队超时",
+        "timed_out": "运行超时",
+        "missed": "漏跑",
+        "reconciling": "执行待核实",
+    }.get(run.state, run.state)
+    text = f"AutoJobs · {run.task_name}\n运行：{run.id}\n状态：{state_name}\n{run.message}\n返回值：{payload}"
+    enqueue_notification(db, f"run:{run.id}:{run.state}", run.state, text, now, run.id)
+
+
+def test_channel(db: Session, channel_id: str, now: datetime) -> Notification:
+    channel = get_channel(db, channel_id)
+    if not channel.enabled:
+        raise ServiceError(409, "CHANNEL_DISABLED", "请先启用机器人再测试。")
+    notice = Notification(
+        event_key="test:" + new_id(),
+        channel_id=channel.id,
+        kind="test",
+        state="pending",
+        message="AutoJobs 测试通知：机器人连接验证。",
+        created_at=now,
+        next_attempt_at=now,
+    )
+    db.add(notice)
+    db.commit()
+    return notice
+
+
+def delivery_view(notice: Notification) -> dict[str, Any]:
+    return {
+        key: getattr(notice, key)
+        for key in (
+            "id",
+            "channel_id",
+            "run_id",
+            "kind",
+            "state",
+            "attempts",
+            "message",
+            "last_error",
+            "created_at",
+            "sent_at",
+            "next_attempt_at",
+        )
+    }
+
+
+def send_one(
+    db: Session, settings: Settings, now: datetime, transport: httpx.BaseTransport | None = None
+) -> bool:
+    notice = db.scalar(
+        select(Notification)
+        .where(Notification.state.in_(("pending", "sending")), Notification.next_attempt_at <= now)
+        .order_by(Notification.created_at)
+        .with_for_update(skip_locked=True)
+        .limit(1)
+    )
+    if notice is None:
+        return False
+    notice.attempts += 1
+    try:
+        channel = get_channel(db, notice.channel_id or "")
+        if not channel.enabled:
+            notice.state, notice.last_error = "failed", "机器人已禁用。"
+            db.commit()
+            return True
+        credentials = decode(channel, settings)
+        parameters: dict[str, str] = {}
+        if credentials["secret"]:
+            timestamp = str(int(now.timestamp() * 1000))
+            digest = hmac.new(
+                credentials["secret"].encode(),
+                f"{timestamp}\n{credentials['secret']}".encode(),
+                hashlib.sha256,
+            ).digest()
+            parameters = {"timestamp": timestamp, "sign": base64.b64encode(digest).decode()}
+        # 保留原access_token参数，额外签名经客户端进行URL编码。
+        url = httpx.URL(credentials["webhook"])
+        for key, value in parameters.items():
+            url = url.copy_add_param(key, value)
+        with httpx.Client(
+            timeout=8, trust_env=False, follow_redirects=False, transport=transport
+        ) as client:
+            content = (
+                notice.message
+                if len(notice.message) <= 3500
+                else notice.message[:3400] + "\n（内容较长，完整返回值请查看中台运行记录。）"
+            )
+            started = time.monotonic()
+            with client.stream(
+                "POST",
+                url,
+                headers={"Accept-Encoding": "identity"},
+                json={"msgtype": "text", "text": {"content": content}},
+            ) as response:
+                if response.headers.get("content-encoding", "identity") != "identity":
+                    raise ValueError("unexpected compression")
+                payload = bytearray()
+                # 小块检查总时限，避免对端缓慢滴流无限占住通知事务。
+                for chunk in response.iter_bytes(chunk_size=1):
+                    payload.extend(chunk)
+                    if len(payload) > 65536 or time.monotonic() - started > 16:
+                        raise ValueError("response too large")
+                receipt = json.loads(payload)
+        if (
+            response.status_code != 200
+            or not isinstance(receipt, dict)
+            or type(receipt.get("errcode")) is not int
+            or receipt["errcode"] != 0
+        ):
+            raise ValueError("delivery rejected")
+        notice.state, notice.sent_at, notice.last_error = "sent", now, None
+    except (httpx.HTTPError, ValueError, ServiceError):
+        notice.state = "failed" if notice.attempts >= 3 else "pending"
+        notice.last_error = "钉钉发送失败，请检查网络、机器人安全设置和凭据。"
+        notice.next_attempt_at = now + timedelta(seconds=15 * notice.attempts)
+    db.commit()
+    return True

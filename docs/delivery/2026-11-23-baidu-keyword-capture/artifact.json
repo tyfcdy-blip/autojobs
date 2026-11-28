@@ -1,0 +1,23 @@
+{
+  "file": "D:\\codex\\autojobs\\data\\tmp\\baidu-keywords-20261123\\06_baidu_keywords.zip",
+  "size_bytes": 17122,
+  "sha256": "074e14de41a4e3d2fc8be19559378bba9d4af44dcff1147a6bfc0e577bb9282f",
+  "manifest": {
+    "protocol_version": "0.1",
+    "entrypoint": "main.py",
+    "requirements": [
+      "selenium==4.53.0",
+      "openpyxl==3.1.5"
+    ],
+    "required_files": [
+      "baidu_browser.py",
+      "task_files.py",
+      "browser_support.py",
+      "example_support.py",
+      "script_sdk.py"
+    ],
+    "browser_executable": null
+  },
+  "canonical_sources_match": true,
+  "zip_crc_valid": true
+}

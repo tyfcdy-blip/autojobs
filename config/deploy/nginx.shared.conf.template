@@ -1,0 +1,35 @@
+# 这是location片段，只能在现有ai.muyaju.net的HTTPS server块内部include。
+# 保存为autojobs.locations.inc，不能当作conf.d顶层*.conf自动加载。
+# 只替换__AUTOJOBS_HTML_ROOT__为Nginx容器内的本次前端版本目录。
+location = /autojobs {
+    return 308 /autojobs/;
+}
+
+location ^~ /autojobs/api/ {
+    client_max_body_size 20m;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy same-origin always;
+    add_header X-Frame-Options DENY always;
+    # Docker网络中的API地址会在重建后变化；运行时解析不依赖API先于Nginx启动。
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    resolver_timeout 5s;
+    set $autojobs_backend autojobs-api:8000;
+    # 只去掉部署前缀；break保留当前location，查询参数沿用原请求。
+    rewrite ^/autojobs(/api/.*)$ $1 break;
+    proxy_pass http://$autojobs_backend;
+    proxy_set_header Host $http_host;
+    proxy_http_version 1.1;
+    proxy_cookie_path / /autojobs/;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 35s;
+    proxy_send_timeout 35s;
+}
+
+location ^~ /autojobs/ {
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy same-origin always;
+    add_header X-Frame-Options DENY always;
+    # alias替换此location前缀且保留请求URI，使目录首页内部跳转仍留在/autojobs/。
+    alias "__AUTOJOBS_HTML_ROOT__/";
+    try_files $uri $uri/ /autojobs/index.html;
+}

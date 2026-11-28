@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-23",
+  "mode": "修复与复验",
+  "level": "L1：归档元数据兼容修复，不修改应用和服务器",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36，保留既有未提交修改和上一轮LF修复",
+  "finding": "打包器把tar成员mtime固定为0，Installer-v2的18个成员均为Unix纪元，用户服务器tar提示旧时间戳；日志未显示内容损坏错误",
+  "scope": ["后续tar成员采用清单的实际创建时间", "新增归档时间与清单一致的断言", "已有Installer-v2包保持不变，用户继续运行含逐文件校验的安装入口"],
+  "cases": [
+    {"id":"TIME-01","scenario":"Windows构建的tar元数据","expected":"所有成员mtime等于manifest创建时间，且不再为0"},
+    {"id":"TIME-02","scenario":"既有打包回归与LF校验清单","expected":"全部通过，文件内容/权限/摘要/拒绝边界保持"},
+    {"id":"TIME-03","scenario":"Linux真实tar解压生成的新测试归档","expected":"解压退出0，无时间戳告警，成员完整"}
+  ],
+  "boundary": "不访问服务器，不重新打包用户已上传的v2包，不改其SHA256，不部署、不commit/push"
+}

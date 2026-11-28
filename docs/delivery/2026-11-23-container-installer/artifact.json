@@ -1,0 +1,17 @@
+{
+  "archive": "D:\\codex\\autojobs\\data\\tmp\\AutoJobs-Installer-Python-Fix-20261123.tar.gz",
+  "size": 7257,
+  "sha256": "23998be8e8bfb160ccc40cb0d3b73734a0268e77b722452a1473006a5ad6b8cb",
+  "files": {
+    "install-container.sh": {
+      "size": 508,
+      "sha256": "25af21e9e594b7861920c55ff3d7c7c745076e1311bcdd31f31764fff476e5db"
+    },
+    "install_container.py": {
+      "size": 19885,
+      "sha256": "e00baea37ac2c5fb6d570e3609927955632676e672a973555fa7bb83d264edca"
+    }
+  },
+  "original_v2_sha256": "ae548b0dfdc70354ff2f2b16fb793c39788eb4c638574a9266ce0a614d54f005",
+  "scope": "仅补充两文件，不覆盖原包负载或manifest"
+}

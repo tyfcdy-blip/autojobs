@@ -1,15 +1,27 @@
 # 项目文档导航
 
-本目录服务于需求澄清、实现、测试、审查和长期维护。项目已形成产品与技术方案，并开始 M0 本机执行端开发；Python、Vue 方向已确认，云端中台尚未实现。目标部署仍为阿里云 Linux Docker 中台与两台 Windows 10 执行电脑。文档中的未来验收清单不是已完成的产品测试证据。
+本目录服务于需求澄清、实现、测试、审查和长期维护。项目已经实现 M0 本机执行端，以及 M1A 中台登录、电脑配对与监控。目标部署仍为阿里云 Linux Docker 中台与两台 Windows 10 执行电脑；现场和生产门禁未通过。文档中的未来验收清单不是已完成的产品测试证据。
 
 阅读顺序：仓库根 [README](../README.md) → [AGENTS.md](../AGENTS.md) → 本次任务涉及的标准与运行手册。任务冲突、权限和停止条件以根目录协作规则及当前用户授权为准。
 
 ## 按用途查找
 
+**维护人员从这里开始：[AutoJobs 中台操作手册](runbooks/autojobs-operator-manual.md)**。一份 Markdown 覆盖执行电脑接入、脚本接入、参数、输出目录、定时、环境、记录、钉钉及日常排错，可直接转发。以下交付与阶段记录保留当时的验证范围，不替代当前现场验收。
+
+服务器安装脚本：[安装及恢复操作](../config/deploy/SHARED_DEPLOY.md#使用安装脚本)、[安装器测试与交付记录](delivery/2026-11-23-server-installer/report.json)、[旧 Python 宿主引导修复](delivery/2026-11-23-container-installer/report.json)。脚本由服务器操作者运行，本地验证不代表云端已经部署。
+
+共享服务器部署：[复用 Nginx/PostgreSQL 的安装说明](../config/deploy/SHARED_DEPLOY.md)、[2026-11-23 实施计划](delivery/2026-11-23-shared-server/plan.json)、[验证及交付记录](delivery/2026-11-23-shared-server/report.json)。已确认入口为 `https://ai.muyaju.net/autojobs/`，服务器实际安装和现场验收尚未执行。
+
+新增局域网双机试点：[安装与操作手册](runbooks/lan-pilot.md)、[实施计划](delivery/2026-11-20-lan-pilot/plan.md)、[验证与交付报告](delivery/2026-11-20-lan-pilot/report.md)。
+
+当前完整版本优先阅读 [本地运行与最终验收](runbooks/platform-local-acceptance.md)、[平台接口](../apps/backend/API_CONTRACT.md) 和 [完整平台交付记录](delivery/2026-11-20-platform-completion/report.md)。M0/M1A 记录为历史阶段，2026-11-20 用户将最终试点改为当前 Windows 11 电脑。
+
 | 用途 | 文档 |
 | --- | --- |
 | 了解自动化中台首期需求及待决事项 | [产品需求文档](product/automation-control-platform-prd.md) |
 | 查看主要页面布局与操作入口 | [视觉原型 v0.1](product/prototypes/v0.1/README.md) |
+| 把业务需求交给 AI 生成可上传脚本包 | [AI 脚本开发与接入规范（含完整 SDK）](standards/ai-script-integration.md) |
+| 从无表头 Excel 读取关键词，百度搜索截图并由中台通知 | [百度关键词截图任务](../examples/baidu_keywords/README.md) |
 | 为脚本接入统一结果和执行约定 | [脚本接入与编写规范草案](standards/script-integration.md) |
 | 查看推荐技术栈、架构、协议和实施顺序 | [技术路线与架构方案](architecture/automation-control-platform-technical-design.md) |
 | 比较高 Star 编排平台 | [平台调研与官方来源](architecture/research/orchestrators-2026-11-19.md) |
@@ -17,6 +29,10 @@
 | 查看技术文档检查与独立复核 | [技术路线交付记录](delivery/2026-11-19-architecture/report.md) |
 | 运行当前本机执行端与窗口 | [执行端使用说明](../apps/agent/README.md) |
 | 查看首阶段实现、测试和未验证门禁 | [M0 开发交付记录](delivery/2026-11-19-agent-m0/report.md) |
+| 启动中台、配对执行电脑并运行真实联调 | [M1A 本地手册](runbooks/m1a-local-development.md) |
+| 查看登录、设备监控接口与状态边界 | [M1A 接口契约](architecture/m1a-api-contract.md) |
+| 查看本轮工作包及验收矩阵 | [M1A 实施计划](delivery/2026-11-20-m1a-device-monitoring/plan.md) |
+| 查看本轮实际测试、复核及发布边界 | [M1A 交付记录](delivery/2026-11-20-m1a-device-monitoring/report.md) |
 | 安排两台执行机的隔离兼容验证 | [Windows 10 现场验收](runbooks/windows-agent-m0-acceptance.md) |
 | 复制测试包并逐台记录现场结果 | [Windows 10 测试包说明](delivery/2026-11-20-win10-validation/README.md) |
 | 查看本次产品文档检查结果 | [文档交付记录](delivery/2026-11-19-product/report.md) |

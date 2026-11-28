@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "manual": "D:\\codex\\autojobs\\docs\\runbooks\\autojobs-operator-manual.md",
+  "lines": 639,
+  "bytes": 44952,
+  "sections": 16,
+  "local_links_checked": 23,
+  "fences": 14,
+  "manifest_examples_validated": 1,
+  "python_snippets_parsed": 1,
+  "navigation_entries": 2,
+  "agent_launchers_exist": 3,
+  "referenced_delivery_packages_exist": 2,
+  "business_tests_run": 0,
+  "production_actions_run": 0
+}

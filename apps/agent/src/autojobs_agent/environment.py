@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from autojobs_protocol.parameters import TaskParameter
 from packaging.requirements import Requirement
 
 from autojobs_agent.contracts import ProtocolError, RunRequest, parse_json, require_plain_path
@@ -98,6 +100,59 @@ def inspect_environment(
         browser = require_plain_path(Path(request.manifest.browser_executable))
         checks.append({"component": "browser", "ready": browser.is_file(),
                        "message": "仅检查浏览器路径；版本匹配、登录状态和桌面会话未验证。"})
+    checks.extend(_probe_parameter_paths(request.parameters, on_poll))
     return {"ready": all(check["ready"] for check in checks), "python": python_metadata,
             "checks": checks, "installation_performed": False,
             "unverified": ["浏览器与驱动版本匹配", "网站登录状态", "锁屏/注销/远程桌面行为"]}
+
+
+def _probe_parameter_paths(
+    parameters: list[TaskParameter], on_poll: Callable[[], None] | None,
+) -> list[dict[str, Any]]:
+    paths = [parameter for parameter in parameters
+             if parameter.kind not in ("string", "number", "boolean")]
+    if not paths:
+        return []
+    # 网络共享可能阻塞文件 API；在独立受控进程里探测，十秒到限清理，不卡住执行队列。
+    with tempfile.TemporaryDirectory(prefix="autojobs-paths-") as directory:
+        temporary = Path(directory)
+        configuration = temporary / "parameters.json"
+        configuration.write_text(json.dumps([parameter.model_dump() for parameter in paths],
+                                           ensure_ascii=False), encoding="utf-8")
+        environment = child_environment()
+        environment.update(AUTOJOBS_PATH_CHECK_CONFIG=str(configuration),
+                           PYTHONPATH=str(Path(__file__).resolve().parent.parent))
+        process: WindowsJobProcess | None = None
+        try:
+            process = WindowsJobProcess.spawn(
+                python=Path(sys.executable), entrypoint=Path(__file__).with_name("parameter_paths.py"),
+                cwd=temporary, env=environment, stdout_path=temporary / "stdout.log",
+                stderr_path=temporary / "stderr.log", log_limit_bytes=65_536,
+            )
+            deadline = time.monotonic() + 10
+            while process.poll() is None or process.active_process_count() > 0:
+                if on_poll is not None:
+                    on_poll()
+                if time.monotonic() >= deadline:
+                    raise ProtocolError("PATH_CHECK_TIMEOUT", "路径检查超时，请检查网络共享是否可达。")
+                time.sleep(0.02)
+            if process.poll() != 0:
+                raise ProtocolError("PATH_CHECK_FAILED", "执行电脑无法完成路径检查。")
+            response = parse_json((temporary / "stdout.log").read_bytes(), limit=65_536)
+            if (not isinstance(response, list) or len(response) != len(paths)
+                    or any(not isinstance(check, dict) or type(check.get("ready")) is not bool
+                           or not isinstance(check.get("message"), str)
+                           or check.get("component") != f"parameter:{parameter.name}"
+                           for check, parameter in zip(response, paths, strict=True))):
+                raise ProtocolError("PATH_CHECK_FAILED", "路径检查报告格式无效。")
+            return response
+        except (ProtocolError, OSError) as exc:
+            return [{"component": f"parameter:{parameter.name}", "ready": False,
+                     "message": str(exc) if isinstance(exc, ProtocolError) else "路径检查无法启动。"}
+                    for parameter in paths]
+        finally:
+            if process is not None:
+                try:
+                    process.close()
+                except Exception as exc:
+                    raise ProcessCleanupError("路径检查进程资源尚未确认清理。") from exc

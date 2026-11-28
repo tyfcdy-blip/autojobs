@@ -1,0 +1,352 @@
+{
+  "date": "2026-11-23",
+  "task_closure": {
+    "task": "为既有Nginx/PostgreSQL准备/autojobs子路径的全新安装交付包",
+    "mode": "全过程开发",
+    "level": "L2：本地跨模块路径适配、打包、隔离集成。生产数据库/配置/部署操作不在本轮实施范围",
+    "baseline": {
+      "branch": "feat/m1-device-monitoring",
+      "commit": "179627cfeeae6d3e405dcf7a22f06689ecebad36",
+      "working_tree": "包含既有大量未提交及未追踪代码；未覆盖范围外修改，未commit/push"
+    },
+    "decisions": [
+      "使用https://ai.muyaju.net/autojobs/",
+      "云端全新独立数据库和两个管理员，原本机历史不迁移",
+      "独立Compose复用两个external网络，仅API/control常驻",
+      "离线导入镜像；不执行参考文档中旧项目的构建推送或生产命令"
+    ],
+    "milestone": "本地可交付发布包；不含云端安装验收",
+    "traceability": [
+      {
+        "id": "DEPLOY-01",
+        "wp": "WP1",
+        "implementation": [
+          "config/deploy/compose.shared.yml",
+          "config/deploy/.env.shared.example",
+          "config/deploy/nginx.shared.conf.template",
+          "config/deploy/SHARED_DEPLOY.md"
+        ],
+        "cases": "独立应用服务、external网络、不映射端口、internal数据库下control出网；保持既有站点及数据",
+        "result": "实际共享栈通过，包含API换IP恢复；服务器实际配置未验证",
+        "status": "本地通过"
+      },
+      {
+        "id": "DEPLOY-02",
+        "wp": "WP2",
+        "implementation": [
+          "scripts/build_server_bundle.py",
+          "tests/integration/test_server_bundle.py"
+        ],
+        "cases": "白名单打包、敏感/链接/已有目标拒绝、镜像平台和身份、失败清理、归档摘要",
+        "result": "服务器包23项用例已通过，包含于最终57项；实际产物校验通过",
+        "status": "通过"
+      },
+      {
+        "id": "DEPLOY-03",
+        "wp": "WP3",
+        "implementation": [
+          "tests/integration/verify_postgres_compatibility.py"
+        ],
+        "cases": "官方PG17.11普通角色新库迁移和后端全套；无关库哨兵保留",
+        "result": "110通过，1项既有Starlette弃用警告；无关库保持原样、临时资源清理成功",
+        "status": "通过"
+      },
+      {
+        "id": "DEPLOY-04",
+        "wp": "WP3/WP5",
+        "implementation": [
+          "tests/integration/verify_shared_stack.py",
+          "tests/integration/shared_browser_probe.mjs"
+        ],
+        "cases": "真实HTTPS、Cookie路径、查询参数、70KiB上传、重建API、原站点保留、6个UI页面",
+        "result": "Nginx1.31.1和最终镜像通过；16次前缀请求、6页成功；cleanup=true",
+        "status": "通过"
+      },
+      {
+        "id": "DEPLOY-05",
+        "wp": "WP2/WP3",
+        "implementation": [
+          "data/tmp/AutoJobs-Server-20261123.tar.gz",
+          "data/tmp/AutoJobs-Agent-Cloud-20261123.zip",
+          "artifact-verification.json"
+        ],
+        "cases": "外层/负载哈希、实际归档成员、模板与源码一致、云端包默认信任且无LAN身份",
+        "result": "服务器8负载+manifest共9文件；执行端16个wheel；全部摘要一致",
+        "status": "通过"
+      },
+      {
+        "id": "DEPLOY-06",
+        "wp": "WP4",
+        "implementation": [
+          "apps/agent/src/autojobs_agent/cloud/origin.py",
+          "apps/agent/tests/test_cloud_prefix.py",
+          "scripts/build_lan_agent_bundle.py",
+          "scripts/lan_agent_bundle/",
+          "tests/integration/shared_agent_probe.py"
+        ],
+        "cases": "根地址兼容、前缀请求、非法URL、默认/自定义CA及旧包模式、配对输入保护",
+        "result": "Agent全套279通过；最终包/配对测试71通过；真实注册/身份/心跳/命令四接口通过",
+        "status": "通过"
+      },
+      {
+        "id": "DEPLOY-07",
+        "wp": "WP5",
+        "implementation": [
+          "apps/frontend/src/basePath.ts",
+          "apps/frontend/src/api.ts",
+          "apps/frontend/vite.config.ts",
+          "apps/frontend/tests/base-path.test.ts",
+          "config/deploy/Dockerfile.frontend"
+        ],
+        "cases": "根路径与前缀构建、非法base拒绝、开发代理、静态资源及请求统一前缀",
+        "result": "Vue114通过、类型检查与两种构建成功；非法外部URL构建按预期退出1",
+        "status": "通过"
+      },
+      {
+        "id": "DEPLOY-08",
+        "wp": "WP3",
+        "implementation": [
+          "tests/integration/test_shared_stack_failures.py"
+        ],
+        "cases": "Docker OSError/timeout，清理一项失败仍清其他资源及落盘失败证据",
+        "result": "3项故障注入包含于最终57项通过；独立只读复核确认覆盖",
+        "status": "通过"
+      },
+      {
+        "id": "DEPLOY-09",
+        "wp": "现场安装",
+        "implementation": [
+          "config/deploy/SHARED_DEPLOY.md"
+        ],
+        "cases": "实际站点/证书/库权限、旧项目回归、云端脚本下发及结果、真实钉钉",
+        "result": "未访问服务器；按安装说明分阶段实施",
+        "status": "未验证"
+      }
+    ]
+  },
+  "test_evidence": {
+    "plan": "plan.json；用例预期见该文件，实际结果见task_closure.traceability",
+    "environment": {
+      "host": "Windows11；Python3.12.7；本机Docker29.6.1；Compose5.3.0",
+      "containers": [
+        "linux/amd64",
+        "Nginx1.31.1",
+        "PostgreSQL17.11 Debian17.11-1.pgdg12+2"
+      ],
+      "agent": "0.4.0；新隔离wheel环境安装成功",
+      "frontend": "Vue3.5.45，现有锁定依赖和本机Edge"
+    },
+    "scope": "路径、TLS/配对兼容、打包、专用库、实际反向代理、UI、故障清理；不修改业务数据规则/表结构/权限模型",
+    "data": "随机独占Docker网络和容器、新库普通角色、合成账号与任务/上传文本、临时测试证书、其他库哨兵；清理仅测试资源；未使用生产数据",
+    "mock_boundary": "shared-stack使用真实Docker/Nginx/PG/API/control/浏览器和Agent接口。故障测试仅模拟Docker进程边界；包单测模拟Docker导出，实际最终交付用真实docker save核验",
+    "commands": [
+      {
+        "exit_code": 0,
+        "passed": 110,
+        "failed": 0,
+        "skipped": 0,
+        "warnings": 1,
+        "evidence": [
+          "evidence/postgres-compatibility.json",
+          "evidence/backend-tests.log"
+        ],
+        "reproduce_command": "uv run --project apps/backend --frozen python tests/integration/verify_postgres_compatibility.py --image postgres:17.11-bookworm --evidence-dir data/tmp/pg1711-compat-20261123-a"
+      },
+      {
+        "command": "uv run --project apps/backend --frozen python tests/integration/verify_shared_stack.py --frontend-dir data/tmp/frontend-autojobs-5d64db69 --evidence-dir data/tmp/shared-stack-20261123-release --agent-python data/tmp/cloud-agent-validation-20261123-a/Scripts/python.exe --image autojobs-server:20261123-shared",
+        "exit_code": 0,
+        "result": "最终镜像真实共享栈通过、资源清理通过",
+        "evidence": "evidence/shared-stack.json"
+      },
+      {
+        "exit_code": 0,
+        "passed": 279,
+        "failed": 0,
+        "skipped": 0,
+        "warnings": 0,
+        "precondition": "确认活动/排队/启用定时均为0后停止本机worker，结束后finally恢复本机服务",
+        "evidence": "evidence/agent-tests.log",
+        "reproduce_command": "uv run --project apps/agent --frozen --extra desktop python -m pytest apps/agent/tests -q"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe -m pytest tests/integration/test_server_bundle.py tests/integration/test_lan_bundle.py tests/integration/test_shared_stack_failures.py -q",
+        "exit_code": 0,
+        "passed": 57,
+        "failed": 0,
+        "skipped": 0,
+        "evidence": "evidence/packaging-tests.log"
+      },
+      {
+        "command": "& apps/agent/.venv/Scripts/python.exe -m pytest tests/integration/test_pairing_dialog.py -q",
+        "exit_code": 0,
+        "passed": 14,
+        "failed": 0,
+        "skipped": 0,
+        "evidence": "evidence/pairing-tests.log"
+      },
+      {
+        "exit_code": 0,
+        "passed": 114,
+        "failed": 0,
+        "skipped": 0,
+        "evidence": "本轮此前执行工具回执；9个测试文件。前端类型检查、根路径和/autojobs/构建回执亦成功",
+        "reproduce_command": "pnpm --dir apps/frontend test"
+      },
+      {
+        "command": "docker build -f config/deploy/Dockerfile.backend -t autojobs-server:20261123-shared .",
+        "exit_code": 0,
+        "evidence": "data/tmp/server-release-build-20261123.log"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe scripts/build_server_bundle.py --output data/tmp/AutoJobs-Server-20261123 --image autojobs-server:20261123-shared --frontend-dir data/tmp/frontend-autojobs-5d64db69",
+        "exit_code": 0,
+        "evidence": "artifact-verification.json及实际归档"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe scripts/build_lan_agent_bundle.py --wheelhouse data/tmp/cloud-wheelhouse-20261123-a --server-url https://ai.muyaju.net/autojobs --destination data/tmp/AutoJobs-Agent-Cloud-20261123",
+        "exit_code": 0,
+        "evidence": "artifact-verification.json及实际ZIP"
+      },
+      {
+        "exit_code": 0,
+        "result": "6文件静态检查通过",
+        "reproduce_command": "& apps/backend/.venv/Scripts/python.exe -m ruff check --config apps/backend/pyproject.toml scripts/build_server_bundle.py tests/integration/test_server_bundle.py tests/integration/verify_postgres_compatibility.py tests/integration/verify_shared_stack.py tests/integration/shared_agent_probe.py tests/integration/test_shared_stack_failures.py"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe -m ruff format --check scripts/build_server_bundle.py tests/integration/test_server_bundle.py",
+        "exit_code": 0,
+        "result": "2文件已格式化"
+      },
+      {
+        "exit_code": 0,
+        "result": "4文件已格式化",
+        "reproduce_command": "& apps/backend/.venv/Scripts/python.exe -m ruff format --check --config apps/backend/pyproject.toml tests/integration/verify_postgres_compatibility.py tests/integration/verify_shared_stack.py tests/integration/shared_agent_probe.py tests/integration/test_shared_stack_failures.py"
+      },
+      {
+        "command": "& apps/backend/.venv/Scripts/python.exe scripts/check_project.py",
+        "exit_code": 0,
+        "result": "38项必要文件、13个目录及配置格式通过；仅模板检查"
+      },
+      {
+        "command": "git diff --check",
+        "exit_code": 0,
+        "result": "无空白错误；有既有CRLF/LF提示，未批量改换行"
+      }
+    ],
+    "agent_static": "worker执行Ruff、mypy29源码文件及uv lock --check --offline通过，未升级第三方依赖；主线完整279复验通过",
+    "ui_visual": "已查看最终console-prefix.png，布局与文字无明显遮挡；6页面自动化等待API完成、加载消失且无告警。截图为合成数据",
+    "tls_boundary": "HTTPX使用临时CA验证HTTPS链；UI探针仅对隔离fixture使用ignoreHTTPSErrors，不代表真实公网证书验证",
+    "local_service_restored": "最终按真实入口检查/api/auth/session=401（未登录预期）、前端=200，本机服务已恢复；早先误查不存在/health返回404，不是服务故障",
+    "not_applicable": [
+      "未改金额/订单/库存逻辑，不执行相关专项",
+      "云端全新安装，无存量迁移或破坏性downgrade",
+      "未改数据库schema/权限模型，无新增相应迁移；测试迁移仅运行既有实现"
+    ],
+    "command_note": "下列命令作为完整复现入口；PG/Agent/Vue早期调用按当前入口规范化列出，原始参数与输出以会话工具回执为准。重跑隔离集成时需换新的evidence-dir。先设置PYTHONUTF8=1；不把规范化写法冒充新执行记录。"
+  },
+  "issues_and_risks": {
+    "closed": [
+      {
+        "severity": "P1",
+        "issue": "Nginx初版root+rewrite导致首页内部跳到原站点",
+        "fix": "使用alias及命名空间内SPA回退",
+        "retest": "12项规则测试及最终Nginx1.31.1共享栈通过"
+      },
+      {
+        "severity": "P2",
+        "issue": "UI验证切页早于API请求完成",
+        "fix": "等待对应成功响应、响应结束、loading消失和无告警",
+        "retest": "最终6页16请求通过"
+      },
+      {
+        "severity": "P2",
+        "issue": "清理Docker进程timeout可能提前跳出丢失结果",
+        "fix": "进程边界转换安全异常、逐项继续清理并写失败报告",
+        "retest": "3项故障注入与真实cleanup通过"
+      }
+    ],
+    "validation_attempts": [
+      "Agent首次全套35失败、244通过、4线程异常警告；多数被live worker整机锁影响，另3项WindowsJob单测复验通过但初次全套原因未稳定。未改锁/删测/跳测；停止空闲worker后的完整279通过关闭本次回归失败。",
+      "收尾尝试把4个包测试文件放入一个环境执行，3次收集失败：backend缺agent，agent缺cryptography，仅加agent源码的backend缺pywintypes。保留3份data/tmp/shared-deploy-final-tests*.log；按已有依赖分开backend57与agent14后全部通过，没有安装额外依赖或降低用例。",
+      "首次把backend100列格式配置用于根目录88列打包器，格式检查退出1。按各自既有配置检查2+4文件均通过，无代码格式修改。",
+      "尝试从官方GitHub下载Compose2.27.1验证工具失败（连接重置），没有使用未知镜像源或改Docker配置；现场版本仍未验证。"
+    ],
+    "open_defects": "本轮限定实现范围无已知未关闭P0/P1/P2；既有Starlette/httpx弃用警告未升级依赖处理",
+    "unverified": [
+      {
+        "item": "服务器Compose2.27.1与实际Nginxinclude/server块",
+        "next": "安装前运行compose config --quiet，确认已有ai.muyaju.net HTTPS server及/autojobs路径空闲；nginx -t成功后才reload"
+      },
+      {
+        "item": "用户定制PG权限/扩展/配置/负载及恢复能力",
+        "next": "确认新库/角色名称空闲、独立权限与实际连接库；备份仅独立库，禁止覆盖共享PG卷"
+      },
+      {
+        "item": "实际公网证书、DNS、机器人出网及群送达",
+        "next": "浏览器和新执行端使用默认可信证书连接；发送隔离测试通知核对群与记录"
+      },
+      {
+        "item": "云端脚本真实下发、参数/结果、停止/超时和Windows10现场",
+        "next": "云端上线后用一台电脑新目录配对，先执行隔离样例再开业务计划；本轮真实Agent探针只验证四接口"
+      },
+      {
+        "item": "整机重启/锁屏、生产性能与容量、旧项目实际回归",
+        "next": "按SHARED_DEPLOY.md和平台本地验收手册现场执行；本轮旧站点用合成fixture"
+      }
+    ],
+    "same_origin_boundary": "Cookie Path只限制路径发送，不构成不同项目的安全域隔离；同一origin下各项目需共同信任。此次按用户选择共用域名路径。",
+    "rollback": "首次无旧云版本；先停计划及control、核对执行端活动；撤下新增include并nginx -t/reload，停止AutoJobs容器，保留新库和证据；不覆盖共享卷或改原项目。后续回退须匹配数据库兼容版本。",
+    "server_action": "本轮未连接或修改真实服务器、真实数据库/Nginx配置；未发送真实钉钉、推送Git/镜像；无需虚构生产审批记录"
+  },
+  "quality_status": {
+    "Codex开发完成": "是，本轮本地交付范围",
+    "测试计划用例已生成": "是，plan.json/traceability/测试源码",
+    "自动化测试已执行": "是，按分层记录通过结果及历史失败",
+    "人工验证已执行": "否；AI截图检查及自动化不是人工验收",
+    "剩余未验证项": "实际服务器/版本/证书/真实脚本与钉钉/整机与容量验收",
+    "独立复核通过": "有条件通过；prefix_compatibility_audit只读复核实现、用例及证据；含故障注入补充复核，无新增P0/P1/P2",
+    "CI通过": "未执行",
+    "开发最终确认": "待用户最终测试验收",
+    "人工代码评审通过": "未执行",
+    "允许发布": "未取得现场发布审批；本地包完成，可进入受控服务器安装验证",
+    "AI自检结论": "有条件通过：本地关键证据齐全，生产门禁未验证",
+    "下一门禁": "用户上传交付包后，按SHARED_DEPLOY.md完成服务器只读预检、受控安装、独立新库与旧项目回归和最终验收"
+  },
+  "artifacts": {
+    "passed": true,
+    "server_manifest_files": 8,
+    "server_archive_files": 9,
+    "agent_wheels": 16,
+    "agent_config": {
+      "format_version": 1,
+      "server_url": "https://ai.muyaju.net/autojobs",
+      "ca_mode": "default"
+    },
+    "release_image": {
+      "tag": "autojobs-server:20261123-shared",
+      "id": "sha256:13b517af882015b9e2803580a43a979a02398869c22dc6fc6d1bcf9fc3e2f792",
+      "platform": "linux/amd64"
+    },
+    "artifacts": {
+      "AutoJobs-Server-20261123.tar.gz": {
+        "path": "data/tmp/AutoJobs-Server-20261123.tar.gz",
+        "size": 62340584,
+        "sha256": "45f15b5a6d50603f559b10d085c0602090cd1a8253954f01863f7e2cabe84a9a"
+      },
+      "AutoJobs-Agent-Cloud-20261123.zip": {
+        "path": "data/tmp/AutoJobs-Agent-Cloud-20261123.zip",
+        "size": 10571867,
+        "sha256": "2d541bdc7bd5ee1eab277f560a6356d33cbdf8d228e0fc50fae2bf44d007997f"
+      }
+    },
+    "checks": [
+      "负载哈希",
+      "归档外层哈希",
+      "归档成员与本地负载完全一致",
+      "配置与已测试源文件一致",
+      "云端默认TLS信任",
+      "无本机配对凭据或CA私钥"
+    ]
+  },
+  "notice": "Codex 自检通过不等于开发自测确认、人工代码评审、CI 验证或发布审批通过。"
+}

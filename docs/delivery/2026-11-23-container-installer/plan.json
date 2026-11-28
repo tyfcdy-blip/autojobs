@@ -1,0 +1,16 @@
+{
+  "mode": "修复与复验",
+  "level": "L2：新增安装引导跨宿主与容器调用，复用既有安装主体，不改数据库、权限或站点业务逻辑；生产执行仍由用户分阶段操作",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36；保留既有未提交修改",
+  "facts": ["用户确认CentOS7、默认Python3.6.8", "其他Python搜索循环误写为p，其他版本安装情况未知", "已上传v2包含Python3.12镜像，可离线复用", "原安装入口在版本检查阶段停止，尚未执行安装"],
+  "scope": ["新增Python3.6兼容引导，通过已交付镜像运行原Python安装器", "校验原包、限定挂载、检测DockerCLI与Compose、保留隐藏密码输入", "后续打包白名单纳入引导；给现有v2包补充小文件，不修改原清单和负载", "隔离Linux集成与独立复核"],
+  "matrix": [
+    {"id":"BOOT-01","input":"原v2包+新增引导","steps":"检查、安装、重复安装、启动、状态、回退、重装","expected":"原主体逻辑在镜像Python3.12中可用，旧项目标记保持","layer":"真实隔离Linux/Docker/PG/Nginx"},
+    {"id":"BOOT-02","input":"旧Python、CLI/插件、非法参数、包hash错误或缺失","steps":"运行引导校验与失败边界测试","expected":"兼容旧解释器；不兼容/非法输入在安装前拒绝","layer":"单元、兼容与实际CLI预检"},
+    {"id":"BOOT-03","input":"目录、链接、Docker环境覆盖、临时容器","steps":"检查命令数组与真实运行路径","expected":"固定本机socket、不宽泛挂载、不拉新镜像、不改系统Python","layer":"单元与集成"},
+    {"id":"BOOT-04","input":"两个合成管理员密码和非root属主的站点文件","steps":"真实PTY交互、原子配置写入/回退","expected":"隐藏输入、不泄露；保留文件owner/mode；恢复原站点","layer":"集成、安全与恢复"},
+    {"id":"BOOT-05","input":"新引导补丁与原v2包","steps":"LF校验、tar时间、manifest校验与解压","expected":"仅新增文件、原v2SHA不变、可独立校验","layer":"打包回归"}
+  ],
+  "boundaries": ["不连接用户服务器，不执行生产SQL/部署，不升级系统Python或系统软件", "以本机独占Docker夹具和合成数据测试，原v2真实包作为输入", "用户CentOS7内核/SELinux/定制PG与Compose2.27.1现场尚未验证", "不修改前后端业务，无UI布局或业务接口变化，故本轮不重跑业务UI全量测试"],
+  "exit": "引导、回归、真实集成通过且无未关闭P0/P1；现场预检和人工验收继续作为发布门禁"
+}

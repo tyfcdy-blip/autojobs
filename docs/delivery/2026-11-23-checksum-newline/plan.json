@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-23",
+  "mode": "修复与复验",
+  "level": "L1：服务器包校验文件跨平台换行修复，不变更归档内容或服务器配置",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36，保留既有未提交修改",
+  "finding": "已交付Installer-v2的SHA256SUMS.txt以CRLF结尾；原测试read_text会归一化换行，未覆盖Linux命令读入文件名末尾CR的问题",
+  "scope": ["scripts/build_server_bundle.py仅校验文件固定LF", "tests/integration/test_server_bundle.py增加字节格式断言", "修正已有Installer-v2校验文件，压缩包不重建"],
+  "cases": [
+    {"id":"HASH-01","scenario":"Windows生成校验文件的原始字节","expected":"UTF-8无BOM、单行LF，无CR"},
+    {"id":"HASH-02","scenario":"Linux真实sha256sum读取原始与修复校验文件","expected":"复现旧文件失败；修复文件通过，命令退出0"},
+    {"id":"HASH-03","scenario":"已有打包测试和归档完整性","expected":"定向测试全部通过，已有归档SHA256不变"}
+  ],
+  "boundary": "仅本机文件及只读Linux容器验证，不访问服务器、不部署、不commit/push"
+}

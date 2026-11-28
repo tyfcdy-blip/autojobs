@@ -1,0 +1,43 @@
+F......................                                                  [100%]
+================================== FAILURES ===================================
+______________ test_bundle_allowlist_manifest_and_archive_match _______________
+
+inputs = {'output': WindowsPath('C:/Windows/Temp/pytest-of-JIE/pytest-739/test_bundle_allowlist_manifest0/release'), 'image': '...ormat', '{"id":{{json .Id}},"os":{{json .Os}},"architecture":{{json .Architecture}},"tags":{{json .RepoTags}}}']], ...}
+
+    def test_bundle_allowlist_manifest_and_archive_match(inputs: dict[str, Any]) -> None:
+        archive, checksum = build(inputs)
+        output = inputs["output"]
+        manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+        expected = set(builder.DEPLOY_FILES) | {
+            "server-image.tar",
+            "frontend/index.html",
+            "frontend/assets/app.js",
+            "frontend/assets/app.css",
+        }
+        assert set(manifest["files"]) == expected
+        assert manifest["source"]["base_commit"] == "b" * 40
+        assert manifest["source"]["working_tree_dirty"] is True
+        assert manifest["image"]["platform"] == "linux/amd64"
+        for relative, record in manifest["files"].items():
+            content = (output / relative).read_bytes()
+            assert record == {
+                "sha256": hashlib.sha256(content).hexdigest(),
+                "size": len(content),
+            }
+        assert (
+            checksum.read_text().split()[0]
+            == hashlib.sha256(archive.read_bytes()).hexdigest()
+        )
+        # Linux会将CRLF中的CR当作文件名的一部分；必须检查原始字节，不能用read_text归一化。
+>       assert checksum.read_bytes() == (
+            f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n".encode("utf-8")
+        )
+E       AssertionError: assert b'34dcf464d85...se.tar.gz\r\n' == b'34dcf464d85...ease.tar.gz\n'
+E         
+E         At index 80 diff: b'\r' != b'\n'
+E         Use -v to get more diff
+
+tests\integration\test_server_bundle.py:109: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/integration/test_server_bundle.py::test_bundle_allowlist_manifest_and_archive_match
+1 failed, 22 passed in 0.89s

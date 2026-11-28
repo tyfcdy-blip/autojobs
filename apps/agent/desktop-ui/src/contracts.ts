@@ -27,6 +27,17 @@ export interface Snapshot {
   active_run: Run | null;
   runs: Run[];
   pending_event_count: number;
+  execution?: { connected: boolean; checked_at: number; error_code: string | null } | null;
+  cloud?: {
+    status: 'unpaired' | 'paired' | 'connecting' | 'connected' | 'offline' | 'revoked' | 'error';
+    device_id: string | null;
+    device_name: string | null;
+    server_url: string | null;
+    last_success_at: number | null;
+    updated_at: number;
+    offline_after_seconds: number;
+    error_code: string | null;
+  };
 }
 
 declare global {
@@ -65,5 +76,16 @@ export function parseSnapshot(value: unknown): Snapshot {
       || value.pending_event_count < 0) {
     throw new Error('INVALID_SNAPSHOT');
   }
+  if (value.cloud !== undefined && (!record(value.cloud)
+      || !['unpaired', 'paired', 'connecting', 'connected', 'offline', 'revoked', 'error'].includes(value.cloud.status as string)
+      || !nullableText(value.cloud.device_id) || !nullableText(value.cloud.device_name)
+      || !nullableText(value.cloud.server_url) || !nullableText(value.cloud.error_code)
+      || !nullableNumber(value.cloud.last_success_at) || !finite(value.cloud.updated_at)
+      || !finite(value.cloud.offline_after_seconds) || value.cloud.offline_after_seconds < 2)) {
+    throw new Error('INVALID_CLOUD_SNAPSHOT');
+  }
+  if (value.execution != null && (!record(value.execution)
+      || typeof value.execution.connected !== 'boolean' || !finite(value.execution.checked_at)
+      || !nullableText(value.execution.error_code))) throw new Error('INVALID_EXECUTION_SNAPSHOT');
   return value as unknown as Snapshot;
 }

@@ -13,7 +13,19 @@ python -m unittest discover -s tests/unit -v
 - `check_project.py`：只读检查必要文件/目录与配置格式；不读取 `.env`，不自动执行配置中的命令，不扫描业务代码或替代安全审计。删除或调整模板的强制目录时，应同步更新本脚本的清单和测试。
 - `project_support.py`：配置校验的唯一实现，供两个入口使用。配置 JSON 使用 UTF-8，接受 UTF-8 BOM；写回时采用无 BOM 的 UTF-8。
 
-工具总是定位脚本所在项目，不依赖当前工作目录。不接受任意输出目录参数，不创建 Git 仓库，不提交、推送、安装依赖或部署。失败返回非零退出码，不打印配置内容或环境变量。初始化的输入文件与 `.env` 不接受符号链接。
+上述模板工具总是定位脚本所在项目，不依赖当前工作目录。不接受任意输出目录参数，不创建 Git 仓库，不提交、推送、安装依赖或部署。失败返回非零退出码，不打印配置内容或环境变量。初始化的输入文件与 `.env` 不接受符号链接。
+
+## 本地平台辅助入口
+
+- `start_lan_host.ps1` / `stop_lan_host.ps1`：局域网 HTTPS 设备入口，复用本机 API，管理路径不对局域网开放。`lan_host_firewall.ps1` 为管理员手动增删单个子网/程序/端口规则。详见 [双机联调手册](../docs/runbooks/lan-pilot.md)。
+- `build_lan_agent_bundle.py`：从运行 wheel 构建离线执行端 ZIP；`--server-url` 可带 `/autojobs` 应用前缀，云端公共证书模式省略 `--ca-file`，局域网自签证书模式提供公共 CA。两种模式均验证 TLS，不打包私钥。`lan_agent_bundle/` 为 Windows PowerShell 5.1 启动、状态及优雅停止模板。
+- `build_lan_examples.py`：生成网页操作、Excel 合并和预期失败的四个联调包，素材均为合成数据。
+- `build_baidu_keyword_package.py`：生成无表头 Excel 按列搜索百度并保存整页截图的任务 ZIP；复用 SDK、浏览器辅助代码和已登记依赖。运行 `python -m scripts.build_baidu_keyword_package --destination data/tmp/baidu-keywords-new`，输出目录必须不存在；参数、成功通知开关与现场验证限制见 [任务说明](../examples/baidu_keywords/README.md)。
+
+- `start_local.ps1` / `stop_local.ps1`：启动/停止本机开发服务；前置配置、进程归属检查和数据保留边界见 [完整运行手册](../docs/runbooks/platform-local-acceptance.md)。启动器会启动本项目开发数据库容器，但不迁移或创建账号；只监听本机。
+- `build_example_packages.py`：将仓库内隔离样例与现有标准库SDK打包到 `data/tmp/example-packages/`，不执行任务。可从中台上传，验证返回值、日志、失败及停止。
+
+- `build_server_bundle.py`：从已经构建的 Linux amd64 后端镜像、前端 `dist` 和明确列出的共享部署模板及安装脚本生成离线服务器包。命令为 `python scripts/build_server_bundle.py --output data/tmp/AutoJobs-Server-<release> --image autojobs-server:<release> --frontend-dir apps/frontend/dist`。父目录须存在，交付目录、同级 `.tar.gz` 和 `.SHA256SUMS.txt` 任一已存在即拒绝覆盖；归档带单一同名顶层目录。`manifest.json` 记录镜像身份、Git 基准、未提交状态及负载文件哈希（自身由归档校验覆盖）。拒绝前端隐藏文件、非静态文件、源映射、链接和私钥标记；不复制本机 `.env`、运行账本或设备身份，不构建、不部署、不上传。Docker 导出需本地 Docker 可用，源产物需要先完成构建与验证。模板和安装步骤见 [复用既有服务的部署说明](../config/deploy/SHARED_DEPLOY.md)。
 
 ## project.config.json 格式
 

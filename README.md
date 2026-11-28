@@ -1,23 +1,31 @@
 # autojobs 自动化脚本控制中台
 
-项目目标是建设企业内部的自动化脚本控制中台，集中管理任务上传、定时执行、电脑状态、环境准备、运行结果及钉钉告警。当前已完成通用工程模板、产品/技术文档，以及 **M0 本机执行端基础**：受控运行、机器互斥、持久记录、环境检查和独立 Vue 状态窗口。云端中台、集中定时、脚本上传、自动安装和钉钉尚未实现。
+企业内部自动化脚本控制中台，现已实现任务上传分发、每日定时、同机串行队列、远程运行与停止、设备状态、环境检查与独立虚拟环境准备、结果日志和钉钉通知。网页包含总览、任务管理、执行电脑、运行记录、环境管理、通知中心。当前交付为 Windows 11 本地试点版本，最终业务验收由用户执行。
 
 ## 运行当前版本
 
-入口为 [Windows 执行端使用说明](apps/agent/README.md)，含安装、无外部调用示例、常驻程序、状态窗口和验证命令。代码位于 `apps/agent/`；目前只在 Windows 11 开发机验证，两台 Windows 10 的现场兼容性仍待验证，不能直接用于生产。
+交给维护人员的完整说明：[AutoJobs 中台操作手册](docs/runbooks/autojobs-operator-manual.md)。覆盖云端执行电脑接入、脚本上传、参数与输出目录、定时、运行记录、钉钉、巡检和排错，可将该 Markdown 文件单独转发；按 2026-11-23 当前实现编写。
 
-开发与验证范围见 [M0 交付记录](docs/delivery/2026-11-19-agent-m0/report.md)。关闭状态窗口不会停止独立 worker；M0 尚无托盘、开机启动或云端连接，不应把本机验证模式当成完整中台。
+共享服务器部署已适配 `https://ai.muyaju.net/autojobs/`，使用现有 Nginx/PostgreSQL、独立数据库和 AutoJobs 容器。安装顺序见 [共享部署说明](config/deploy/SHARED_DEPLOY.md)，本地实测、部署包校验及现场未验证项见 [2026-11-23 交付记录](docs/delivery/2026-11-23-shared-server/report.json)。云端实际安装尚未执行；执行端使用 0.4.0 云端包，在新目录重新配对。
+
+定时入口与参数优化：总览点击“已开启定时”，或进入“任务管理 → 定时任务”，可查看每日时间、下一次计划、执行电脑并直接启停/编辑。列表与详情分层显示；任务支持默认参数与本轮覆盖，路径填写执行电脑的绝对路径。使用说明见 [参数与路径示例](examples/parameters/README.md)，验证及执行端升级说明见 [本轮交付记录](docs/delivery/2026-11-20-usability-parameters/report.md)。
+
+局域网双机试点请看 [解压安装与联调操作](docs/runbooks/lan-pilot.md)：本机中台提供 HTTPS 设备入口，另一台电脑通过离线执行端包配对；附网页操作、Excel 合并和异常通知示例。实际验证记录见 [局域网交付报告](docs/delivery/2026-11-20-lan-pilot/report.md)。
+
+从 [完整本地运行与验收手册](docs/runbooks/platform-local-acceptance.md) 启动数据库、API、控制进程、网页和执行端。详细命令见 [中台 API](apps/backend/README.md)、[中台网页](apps/frontend/README.md) 和 [Windows 执行端](apps/agent/README.md)。用户已将本轮试点指定为当前 Windows 11 电脑；没有进行云端生产部署或真实业务系统验收。
+
+本轮范围与结果见 [完整平台交付记录](docs/delivery/2026-11-20-platform-completion/report.md)。关闭网页或本机窗口不会停止独立 worker；结果通过独立事件补传，心跳不替代业务成功。当前未安装登录后自启动或托盘组件，重启电脑后按手册启动。原 [M0](docs/delivery/2026-11-19-agent-m0/report.md)、[M1A](docs/delivery/2026-11-20-m1a-device-monitoring/report.md) 记录保留当时事实。
 
 ## 产品设计入口
 
 - [产品需求文档](docs/product/automation-control-platform-prd.md)：背景、已确认需求、首期范围、页面和流程建议、验收用例、待决事项。
 - [主要页面视觉原型](docs/product/prototypes/v0.1/README.md)：四张中台页面效果图，以及执行电脑上的本地执行端窗口。
-- [脚本接入与编写规范](docs/standards/script-integration.md)：单次入口、依赖声明、结果约定、停止与恢复边界；具体协议仍为草案。
+- [脚本接入与编写规范](docs/standards/script-integration.md)：单次入口、结果约定、停止与恢复边界；当前接口见 [平台契约](apps/backend/API_CONTRACT.md)，可运行任务包见 [验收示例](examples/platform/README.md)。
 - [技术路线与架构方案](docs/architecture/automation-control-platform-technical-design.md)：推荐 Python + Vue 中台和独立 Windows 执行端，含高 Star 项目比较、状态与协议设计、部署和分阶段验收。
 - [技术路线调研交付记录](docs/delivery/2026-11-19-architecture/report.md)：本轮官方来源、文档检查和独立复核范围。
 - [本次文档交付记录](docs/delivery/2026-11-19-product/report.md)：文档检查与评审证据，不代表产品功能已实现。
 
-目标部署为阿里云 Linux Docker 中台和专用 Windows 10 执行电脑。用户选择以 Python、Vue 为主；本机执行端已初始化，其 Python/Vue 依赖已锁定。云端 FastAPI、PostgreSQL 尚未初始化或部署。以下命令用于已有模板工具。
+目标部署为阿里云 Linux Docker 中台和专用 Windows 执行电脑。Docker 配置见 [部署说明](config/deploy/README.md)，云端域名、TLS、真实机器人及业务脚本需最终验收。以下命令仅用于模板工具，运行产品请使用上面的运行入口。
 
 ## 立即开始
 
@@ -52,17 +60,17 @@ autojobs/
 ├── .env.example              无凭据的本地环境示例
 ├── .github/                  PR/Issue 模板、模板工具 CI
 ├── apps/
-│   ├── backend/              后端应用预留（推荐 Python，未初始化）
-│   ├── frontend/             前端应用预留（推荐 Vue，未初始化）
+│   ├── backend/              FastAPI 认证/设备服务、PostgreSQL 迁移与测试
+│   ├── frontend/             Vue 中台登录、设备页面、组件及浏览器测试
 │   ├── jobs/                 独立批处理预留，当前未启用
-│   └── agent/                M0 Windows执行端、只读窗口、测试与锁文件
-├── packages/                 有真实多调用方时才提取共享能力
-├── config/                   可提交的非敏感配置说明
+│   └── agent/                Windows 执行端、可选心跳、只读窗口与测试
+├── packages/protocol/        后端与执行端共用的设备通信协议
+├── config/                   非敏感说明及本机 PostgreSQL Compose
 ├── scripts/                  初始化和检查工具
 ├── tests/
 │   ├── unit/                 当前模板工具的自动化测试
-│   ├── integration/          跨模块测试预留
-│   └── e2e/                  完整用户流程测试预留
+│   ├── integration/          真实服务夹具及数据库备份恢复测试
+│   └── e2e/                  预留（当前浏览器测试随 frontend 维护）
 ├── docs/
 │   ├── product/              产品需求、验收设计与待决事项
 │   ├── architecture/         架构、模块边界和待决事项
@@ -77,7 +85,7 @@ autojobs/
 └── logs/                     忽略的本地日志
 ```
 
-预留目录的 README 或 `.gitkeep` 使目录可被 Git 保留，并不表示模块已经实现。没有复用需求时保持 `packages/` 为空，不创建通用工具大杂烩。
+预留目录的 README 或 `.gitkeep` 使目录可被 Git 保留，并不表示模块已经实现。共享协议有后端与执行端两个实际调用方，其余公共能力按真实需求提取。
 
 ## 开始第一个开发任务
 
@@ -97,7 +105,7 @@ python -m unittest discover -s tests/unit -v
 python -m compileall -q scripts tests
 ```
 
-检查包括模板必要文件、目录和元数据；测试覆盖模板脚本的成功/失败行为、幂等和已有文件保护。模板检查通过不代表执行端、云端 API、UI、安全或性能验证通过。执行端的实际构建和测试命令见其 README；云端应用尚未初始化。
+检查包括模板必要文件、目录和元数据；测试覆盖模板脚本的成功/失败行为、幂等和已有文件保护。模板检查通过不代表执行端、云端 API、UI、安全或性能验证通过。应用构建、真实 PostgreSQL/API 与浏览器测试命令见各应用 README 及 M1A 手册。
 
 `.github/workflows/template-check.yml` 在推送、PR 或手动触发时运行模板检查和测试；它仅在托管到 GitHub 并启用 Actions 后生效。此模板不包含部署动作，不代表远程 CI 已执行。第三方 Action 的来源和固定版本见 [来源记录](docs/delivery/third-party.md)。
 

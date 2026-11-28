@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-23",
+  "mode": "全过程开发",
+  "level": "L3：脚本包含共享实例的新库准备与既有Nginx站点写入；本轮仅生成脚本并在本机隔离环境验证，不执行生产操作",
+  "baseline": "feat/m1-device-monitoring / 179627cfeeae6d3e405dcf7a22f06689ecebad36，继承既有未提交改动",
+  "confirmed": [
+    "全新安装",
+    "https://ai.muyaju.net/autojobs/",
+    "复用已有Docker Nginx/PostgreSQL",
+    "两个管理员为admin_one、admin_two，密码现场隐藏输入"
+  ],
+  "milestones": [
+    {
+      "id": "M1",
+      "goal": "可检查、可重复、分阶段执行的安装脚本",
+      "work_packages": [
+        "主程序与本地持久化状态",
+        "Nginx纯解析与候选变更",
+        "新库/角色独占与恢复边界"
+      ]
+    },
+    {
+      "id": "M2",
+      "goal": "真实隔离部署、故障与回退验证后重新打包",
+      "work_packages": [
+        "Python单元与异常边界",
+        "Linux/Docker真实安装、重复运行、失败回退",
+        "独立复核、交付包与使用说明"
+      ]
+    }
+  ],
+  "test_matrix": [
+    {
+      "id": "INSTALL-01",
+      "scenario": "只读检查、依赖/网络/挂载/域名/包校验，污染与缺失拒绝",
+      "layer": "单元+真实集成",
+      "expected": "check不建库、不改配置、不启动业务"
+    },
+    {
+      "id": "INSTALL-02",
+      "scenario": "Nginx唯一HTTPS目标、注释/引用/多server、include冲突和歧义",
+      "layer": "单元+实际Nginx",
+      "expected": "仅添加目标server的include，不能识别则停止"
+    },
+    {
+      "id": "INSTALL-03",
+      "scenario": "新库普通role、同名冲突、重复与半失败",
+      "layer": "单元+真实PG",
+      "expected": "仅认领本次标记对象，不删库、不重置未知密码，保留恢复线索"
+    },
+    {
+      "id": "INSTALL-04",
+      "scenario": "自动配置、镜像导入、迁移、两管理员、API和网页",
+      "layer": "实际Linux/Docker",
+      "expected": "隐藏输入，无默认密码，页面/API可用，control单独启动"
+    },
+    {
+      "id": "INSTALL-05",
+      "scenario": "Nginx检查/重载失败、并发锁、配置被他人修改后回退",
+      "layer": "故障+恢复",
+      "expected": "保留备份，失败恢复本次配置，不覆盖后续修改，不影响原站点"
+    },
+    {
+      "id": "INSTALL-06",
+      "scenario": "重复运行与回退后恢复",
+      "layer": "实际集成",
+      "expected": "不重复建库/账号/include，不自动DROP库，不改旧项目数据"
+    },
+    {
+      "id": "INSTALL-07",
+      "scenario": "重新打包与文件哈希",
+      "layer": "打包回归",
+      "expected": "新脚本及说明在包内，旧交付包保留"
+    }
+  ],
+  "boundaries": [
+    "不访问服务器，不读取或修改生产秘密，不执行真实外部通知",
+    "现场实际Nginx语法或权限无法可靠识别时安全拒绝，保留手工说明",
+    "服务器需Python3.9+标准库及已安装的Docker Compose；不自动安装系统软件",
+    "真实业务/性能/生产恢复演练和人工专项评审仍待现场验证"
+  ],
+  "status": "本地实现、自动化、真实Linux集成、故障恢复、回退重装和独立AI复核完成；生产现场门禁未执行"
+}

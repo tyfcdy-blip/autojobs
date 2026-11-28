@@ -1,0 +1,9 @@
+{
+  "nginx": "1.31.1",
+  "original_config_valid": true,
+  "candidate_config_valid": true,
+  "correct_file_selected": true,
+  "repeat_idempotent": true,
+  "existing_content_preserved": true,
+  "docker": "run --rm --network none; no host ports; only temporary read-only mounts"
+}

@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-20",
+  "scope": "Win11 local isolated dependency acceptance",
+  "task": "验收示例·依赖准备",
+  "requirements": [
+    "packaging==26.3"
+  ],
+  "runs": [
+    {
+      "operation": "run",
+      "state": "succeeded",
+      "message": "依赖安装后实际运行完成",
+      "error_code": null
+    },
+    {
+      "operation": "prepare",
+      "state": "succeeded",
+      "message": "独立环境准备完成。",
+      "error_code": null
+    },
+    {
+      "operation": "check",
+      "state": "failed",
+      "message": "环境检查完成。",
+      "error_code": "ENVIRONMENT_NOT_READY"
+    }
+  ],
+  "actual_version": "26.3",
+  "prepared_interpreter_used": true,
+  "base_environment_still_missing_dependency": true
+}

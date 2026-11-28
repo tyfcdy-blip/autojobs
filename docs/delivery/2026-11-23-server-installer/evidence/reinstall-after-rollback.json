@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "prompts": 0,
+  "output": "[1/5] 导入并核对离线镜像。\r\n[2/5] 准备本次安装专用数据库。\r\n[3/5] 创建表并设置两个管理员。密码仅在当前终端隐藏输入。\r\nadmin_one 已存在，保留原密码。\r\nadmin_two 已存在，保留原密码。\r\n[4/5] 启动API并接入现有HTTPS站点。\r\n[5/5] 安装完成：https://installer-fixture.invalid/autojobs/\r\n请先用浏览器检查新网页及原有项目；确认正常后运行 bash install.sh start 开启调度。\r\n"
+}
