@@ -6,7 +6,7 @@
 
 ## 按用途查找
 
-**维护人员从这里开始：[AutoJobs 中台操作手册](runbooks/autojobs-operator-manual.md)**。一份 Markdown 覆盖执行电脑接入、脚本接入、参数、输出目录、定时、环境、记录、钉钉及日常排错，可直接转发。以下交付与阶段记录保留当时的验证范围，不替代当前现场验收。
+**维护人员从这里开始：[AutoJobs 中台操作手册](runbooks/autojobs中台完整操作手册.md)**。一份 Markdown 覆盖执行电脑接入、脚本接入、参数、输出目录、定时、环境、记录、钉钉及日常排错，可直接转发。1.1 升级边界与回退见 [版本说明](runbooks/v1.1-upgrade.md)，已有实例操作见 [保留全部配置升级说明](../config/deploy/UPGRADE.md) 和 [升级验证记录](delivery/2026-11-28-v1.1/production-upgrade-report.md)。以下交付与阶段记录保留当时的验证范围，不替代当前现场验收。
 
 服务器安装脚本：[安装及恢复操作](../config/deploy/SHARED_DEPLOY.md#使用安装脚本)、[安装器测试与交付记录](delivery/2026-11-23-server-installer/report.json)、[旧 Python 宿主引导修复](delivery/2026-11-23-container-installer/report.json)。脚本由服务器操作者运行，本地验证不代表云端已经部署。
 

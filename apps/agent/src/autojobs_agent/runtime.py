@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import psutil
+from packaging.requirements import Requirement
 
 from autojobs_agent.contracts import (
     ProtocolError,
@@ -120,6 +121,13 @@ class Worker:
             if request.operation == "prepare":
                 self._prepare(request, directory, stop)
                 return
+            from autojobs_agent.task_environments import task_environment
+
+            managed = task_environment(self.state_dir, self.journal, request.manifest.task_id,
+                                       request.manifest.python)
+            if managed:
+                request = request.model_copy(update={"manifest": request.manifest.model_copy(
+                    update={"python": str(managed / "Scripts" / "python.exe")})})
             if request.operation == "check":
                 from autojobs_agent.cloud.execution import authorize
 
@@ -205,10 +213,32 @@ class Worker:
         if stop.is_set() or self.journal.get(request.run_id)["stop_requested"]:
             self._finish(request.run_id, "cancelled", message="环境准备启动前已取消。")
             return
-        destination = require_plain_path(self.state_dir / "environments" / directory.name)
+        from autojobs_agent.task_environments import task_environment
+
+        destination = task_environment(self.state_dir, self.journal, request.manifest.task_id,
+                                       request.manifest.python, prepare=True)
+        assert destination is not None
         destination.parent.mkdir(exist_ok=True)
+        existing_python = require_plain_path(destination / "Scripts" / "python.exe")
+        reuse = existing_python.is_file()
+        requirements = request.manifest.requirements
+        if reuse:
+            if not (destination / "pyvenv.cfg").is_file():
+                raise ProtocolError("ENVIRONMENT_OWNERSHIP", "受管目录不是完整虚拟环境，拒绝安装。")
+            existing = request.model_copy(update={"manifest": request.manifest.model_copy(
+                update={"python": str(existing_python)})})
+            before = inspect_environment(existing, on_poll=self._maintenance)
+            if before["python"] is None:
+                raise ProtocolError("ENVIRONMENT_PROBE_FAILED", "受管环境无法检查，未尝试安装依赖。")
+            missing = {check["component"] for check in before["checks"] if not check["ready"]}
+            requirements = [value for value in requirements
+                            if f"package:{Requirement(value).name}" in missing]
+        if stop.is_set() or self.journal.get(request.run_id)["stop_requested"]:
+            self._finish(request.run_id, "cancelled", message="环境检查后已取消，未开始安装。")
+            return
         configuration = directory / "prepare.json"
-        atomic_json(configuration, {"destination": str(destination), "requirements": request.manifest.requirements})
+        atomic_json(configuration, {"destination": str(destination), "requirements": requirements,
+                                    "reuse": reuse})
         environment = child_environment()
         environment.update(AUTOJOBS_PREPARE_CONFIG=str(configuration),
                            AUTOJOBS_PREPARE_OUTPUT=str(directory / "prepared.json"))
@@ -227,18 +257,21 @@ class Worker:
             process.close()
         if reason or exit_code != 0:
             self._finish(request.run_id, reason or "failed", exit_code=exit_code,
-                         error_code="ENVIRONMENT_PREPARE_FAILED", message="环境准备未完成，原环境保持不变。")
+                         error_code="ENVIRONMENT_PREPARE_FAILED",
+                         message="任务环境准备未完成，可能有部分安装变更；再次运行前必须复检。")
             return
         python = require_plain_path(destination / "Scripts" / "python.exe")
         prepared = request.model_copy(update={"manifest": request.manifest.model_copy(update={"python": str(python)})})
         inspection = inspect_environment(prepared, on_poll=self._maintenance)
         inspection["python_metadata"] = inspection["python"]
         inspection["python"] = str(python)
-        inspection["installation_performed"] = True
+        inspection["installation_performed"] = not reuse or bool(requirements)
+        inspection["environment_reused"] = reuse
+        inspection["requirements_installed"] = requirements
         atomic_json(directory / "environment.json", inspection)
         self._finish(request.run_id, "succeeded" if inspection["ready"] else "failed", result=inspection,
                      error_code=None if inspection["ready"] else "ENVIRONMENT_NOT_READY",
-                     message="独立环境准备完成。" if inspection["ready"] else "安装后复检仍有缺项，原环境保持不变。")
+                     message="任务共享环境准备完成。" if inspection["ready"] else "准备后复检仍有缺项，请查看报告。")
 
     def _monitor(
         self, request: RunRequest, process: WindowsJobProcess, directory: Path,

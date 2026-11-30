@@ -107,9 +107,11 @@ def enqueue(
     if incompatible and scheduled_for is None:
         raise ServiceError(409, "AGENT_UPGRADE_REQUIRED", PARAMETERS_UPGRADE_MESSAGE)
     environment = task.environment or {}
-    if operation in ("run", "check") and environment.get("version_id") == version.id:
-        if isinstance(environment.get("prepared_python"), str):
-            snapshot["python"] = environment["prepared_python"]
+    from autojobs.services.task_environments import bound_python
+
+    prepared = bound_python(environment, device.id, snapshot["base_python"])
+    if operation in ("run", "check") and prepared:
+        snapshot["python"] = prepared
     if operation != "run":
         snapshot["timeout_seconds"] = settings.environment_timeout_seconds
     instant = scheduled_for or now

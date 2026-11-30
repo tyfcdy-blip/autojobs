@@ -532,7 +532,7 @@ def test_notification_policy(
     if expected:
         assert record["id"] in response["items"][0]["message"]
         assert (
-            "状态：成功" in response["items"][0]["message"]
+            "任务完成 · 成功" in response["items"][0]["message"]
             if state == "succeeded"
-            else "状态：失败" in response["items"][0]["message"]
+            else "任务异常 · 失败" in response["items"][0]["message"]
         )

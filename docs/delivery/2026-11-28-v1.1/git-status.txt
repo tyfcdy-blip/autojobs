@@ -1,0 +1,64 @@
+## codex/v1.1
+ M AGENTS.md
+ M README.md
+ M apps/agent/pyproject.toml
+ M apps/agent/src/autojobs_agent/cloud/reporter.py
+ M apps/agent/src/autojobs_agent/journal.py
+ M apps/agent/src/autojobs_agent/prepare_environment.py
+ M apps/agent/src/autojobs_agent/runtime.py
+ M apps/agent/src/autojobs_agent/status.py
+ M apps/agent/tests/test_cloud_tls.py
+ M apps/agent/tests/test_environment_operations.py
+ M apps/agent/tests/test_windows_mutex.py
+ M apps/agent/uv.lock
+ M apps/backend/API_CONTRACT.md
+ M apps/backend/pyproject.toml
+ M apps/backend/src/autojobs/api/operation_models.py
+ M apps/backend/src/autojobs/api/operation_routes.py
+ M apps/backend/src/autojobs/control.py
+ M apps/backend/src/autojobs/main.py
+ M apps/backend/src/autojobs/services/dispatch.py
+ M apps/backend/src/autojobs/services/notifications.py
+ M apps/backend/src/autojobs/services/runs.py
+ M apps/backend/src/autojobs/services/tasks.py
+ M apps/backend/tests/test_platform.py
+ M apps/backend/uv.lock
+ M apps/frontend/e2e/platform.spec.ts
+ M apps/frontend/e2e/usability-parameters.spec.ts
+ M apps/frontend/package.json
+ M apps/frontend/src/api.ts
+ M apps/frontend/src/components/EnvironmentReport.vue
+ M apps/frontend/src/components/NotificationsPage.vue
+ M apps/frontend/src/components/TaskDetail.vue
+ M apps/frontend/src/components/TaskEditor.vue
+ M apps/frontend/src/components/TasksPage.vue
+ M apps/frontend/src/platformContracts.ts
+ M apps/frontend/src/taskForm.ts
+ M apps/frontend/tests/api.test.ts
+ M docs/README.md
+ M docs/runbooks/autojobs中台完整操作手册.md
+ M docs/runbooks/release-rollback.md
+ M scripts/build_lan_agent_bundle.py
+ M tests/integration/test_lan_bundle.py
+?? apps/agent/src/autojobs_agent/cloud/connection_history.py
+?? apps/agent/src/autojobs_agent/task_environments.py
+?? apps/agent/tests/test_heartbeat_resilience.py
+?? apps/agent/tests/test_task_environments.py
+?? apps/backend/src/autojobs/api/task_deletion_routes.py
+?? apps/backend/src/autojobs/services/notification_format.py
+?? apps/backend/src/autojobs/services/schedules.py
+?? apps/backend/src/autojobs/services/task_deletion.py
+?? apps/backend/src/autojobs/services/task_environments.py
+?? apps/backend/tests/test_environment_reuse.py
+?? apps/backend/tests/test_notifications_v11.py
+?? apps/backend/tests/test_schedule_v11.py
+?? apps/backend/tests/test_schedules.py
+?? apps/backend/tests/test_task_deletion.py
+?? apps/backend/tests/test_task_environment_reports.py
+?? apps/frontend/e2e/schedule-v11.spec.ts
+?? apps/frontend/src/components/DeleteTaskDialog.vue
+?? apps/frontend/tests/schedules-v11.test.ts
+?? apps/frontend/tests/task-deletion.test.ts
+?? docs/delivery/2026-11-28-v1.1/
+?? docs/runbooks/v1.1-upgrade.md
+?? scripts/github_sync.ps1

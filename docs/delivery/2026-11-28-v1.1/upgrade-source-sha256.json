@@ -1,0 +1,13 @@
+{
+  "config/deploy/upgrade.sh": "1db4c1dac087d3de4ecbf4bb9235a3d427451a26ef81128dc10f5803d6a5ca2f",
+  "config/deploy/upgrade_server.py": "e275e91b3ef37a645d46831608a3f2aaae47fa077e4b0a5225edca808dbfc504",
+  "config/deploy/upgrade_support.py": "64db3b40b00121fc1b47fbed1dcdd1ac464d8db8dedcda5b0a11277f14e9246d",
+  "config/deploy/upgrade_probe.py": "6279e28ed235a76999312f8176faac2b03b43d75d5197600173cfe2e0ec186d6",
+  "config/deploy/UPGRADE.md": "ee8942c5e7ec6232a53c10b2fd02c4f4ca112aea0f1aa8eabb028e70929bc81b",
+  "config/deploy/SHARED_DEPLOY.md": "7f88b96bfc4c21768cadbe4c36335e3a5b893e1070f47dc868a39b187420479c",
+  "scripts/build_server_bundle.py": "afd88bb7b9c5ad7c061bdd7b8a704ec1d7cbf228284595b71798ed92933249c5",
+  "tests/integration/test_upgrade_server.py": "dabc5f8760758ada1b1679936e8f69dd6c8183d3c66053423aec8a19be2f45e2",
+  "tests/integration/test_upgrade_probe.py": "e776e591dba04833b826e073918fe5e019dd30ec864377a4330876fa22d98f5e",
+  "tests/integration/verify_server_upgrade.py": "7d47227954c18ddd890c4d9d3058b28159152bdba860c744a9bd347b998a1bf1",
+  "tests/integration/verify_server_installer.py": "431555bce60528acaf2dfdf30b7342564033b1043010ea3dd54f3fa824f7e5ef"
+}

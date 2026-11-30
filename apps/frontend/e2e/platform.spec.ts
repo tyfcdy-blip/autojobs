@@ -29,7 +29,7 @@ test('完整Win11试点：上传、环境、成功失败、队列、停止、超
   const fixture = new LiveFixture('platform_fixture.py');
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.name));
-  const screenshots = resolve(process.cwd(), '../../docs/delivery/2026-11-20-platform-completion/screenshots');
+  const screenshots = resolve(process.env.AUTOJOBS_E2E_EVIDENCE_DIR || resolve(process.cwd(), '../../docs/delivery/2026-11-20-platform-completion/screenshots'));
   await mkdir(screenshots, { recursive: true });
   try {
     const account = await fixture.receive();

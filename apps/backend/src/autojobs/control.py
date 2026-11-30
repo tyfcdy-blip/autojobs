@@ -11,9 +11,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from autojobs.persistence.database import Database
 from autojobs.persistence.models import Device
 from autojobs.persistence.operations import Run, Task
+from autojobs.services.notification_format import device_offline_message
 from autojobs.services.notifications import enqueue_notification, notify_run, send_one
 from autojobs.services.runs import ACTIVE, enqueue
-from autojobs.services.tasks import next_time
+from autojobs.services.schedules import next_schedule
 from autojobs.settings import Settings
 
 
@@ -21,7 +22,10 @@ def tick(database: Database, settings: Settings, now: datetime, *, deliver: bool
     with database.sessions() as db:
         tasks = db.scalars(
             select(Task)
-            .where(Task.next_scheduled_at <= now)
+            .where(
+                Task.next_scheduled_at <= now,
+                Task.configuration["_deleted_at"].as_string().is_(None),
+            )
             .with_for_update(skip_locked=True)
             .limit(100)
         ).all()
@@ -46,7 +50,7 @@ def tick(database: Database, settings: Settings, now: datetime, *, deliver: bool
                     "平台恢复时已超过该计划的等待时限，未补跑。",
                 )
                 notify_run(db, run, now)
-            task.next_scheduled_at = next_time(task.configuration["schedule_times"], scheduled)
+            task.next_scheduled_at = next_schedule(task.configuration, scheduled)
         db.commit()
     with database.sessions() as db:
         # 与授权采用相同设备→运行锁顺序，避免过期与派发竞争释放已经启动的任务。
@@ -62,7 +66,7 @@ def tick(database: Database, settings: Settings, now: datetime, *, deliver: bool
                     db,
                     f"offline:{device.id}:{device.last_seen_at.isoformat()}",
                     "device_offline",
-                    f"AutoJobs · 执行电脑 {device.name} 已离线，请检查网络及执行程序。",
+                    device_offline_message(device.name, device.last_seen_at, now),
                     now,
                 )
             records = db.scalars(
@@ -83,14 +87,7 @@ def tick(database: Database, settings: Settings, now: datetime, *, deliver: bool
                         "reconciling",
                         "电脑失联，执行结果待核实；不会自动重新执行。",
                     )
-                    enqueue_notification(
-                        db,
-                        f"reconciling:{run.id}",
-                        "reconciling",
-                        f"AutoJobs · {run.task_name} 执行情况待核实。",
-                        now,
-                        run.id,
-                    )
+                    notify_run(db, run, now)
             db.commit()
     if not deliver:
         return

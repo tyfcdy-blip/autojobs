@@ -12,7 +12,7 @@ const page = ref(1), editorOpen = ref(false), editing = ref<Channel>(), notice =
 const tab = ref<'channels' | 'deliveries'>('channels');
 const action = useAction();
 const { data: snapshot, error, pending, refresh } = usePolling(() => page.value, async signal => { const [channels, deliveries] = await Promise.all([props.api.channels(signal), props.api.notifications(page.value, signal)]); return { channels, deliveries }; });
-const deliveryLabels: Record<string, string> = { pending: '等待发送', sending: '发送中', sent: '已发送', failed: '发送失败', unconfigured: '未配置机器人' };
+const deliveryLabels: Record<string, string> = { pending: '等待发送', sending: '发送中', sent: '已发送', failed: '发送失败', unconfigured: '未配置机器人', suppressed: '已按规则静默' };
 const kindLabels: Record<string, string> = { test: '测试通知', stopped: '已停止', cancelled: '已取消', reconciling: '执行情况待核实', run_failed: '运行失败', run_succeeded: '运行成功', failed: '运行失败', succeeded: '运行成功', timed_out: '运行超时', queue_expired: '排队超时', missed: '漏跑', device_offline: '电脑离线', environment_failed: '环境操作失败' };
 function edit(channel?: Channel) { editing.value = channel; editorOpen.value = true; }
 function test(channel: Channel) { void action.perform(signal => props.api.testChannel(channel.id, signal), () => { notice.value = `“${channel.name}”的测试通知已加入发送队列，请查看发送结果。`; tab.value = 'deliveries'; void refresh(); }); }

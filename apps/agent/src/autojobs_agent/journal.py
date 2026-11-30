@@ -254,6 +254,18 @@ class Journal:
                 )
             ]
 
+    def latest_prepared_environment(self, task_id: str, base_python: str) -> dict[str, Any] | None:
+        """仅用同任务同基础解释器的成功准备证据认领旧环境，不扫描业务结果。"""
+        _identifier(task_id)
+        with self._transaction(write=False) as connection:
+            row = connection.execute(
+                "SELECT * FROM runs WHERE task_id=? AND state='succeeded' "
+                "AND json_extract(request_json,'$.operation')='prepare' "
+                "AND json_extract(request_json,'$.manifest.python')=? "
+                "ORDER BY sequence DESC LIMIT 1", (task_id, base_python),
+            ).fetchone()
+            return self._decode(row) if row is not None else None
+
     def active_run(self) -> dict[str, Any] | None:
         with self._transaction(write=False) as connection:
             row = connection.execute(f"SELECT * FROM runs WHERE {_ACTIVE_SQL}").fetchone()

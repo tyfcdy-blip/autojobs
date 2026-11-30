@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from autojobs_protocol.models import DeviceId
 from fastapi import APIRouter, Query, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from autojobs.api.models import EmptyRequest
 from autojobs.api.operation_models import (
@@ -38,9 +38,13 @@ def list_tasks(
     page_size: PageSize = 20,
     schedule: Literal["all", "configured", "enabled", "paused"] = "all",
 ) -> dict[str, Any]:
-    query, count = select(Task), select(func.count(Task.id))
+    visible = Task.configuration["_deleted_at"].as_string().is_(None)
+    query, count = select(Task).where(visible), select(func.count(Task.id)).where(visible)
     if schedule != "all":
-        configured = func.jsonb_array_length(Task.configuration["schedule_times"]) > 0
+        configured = or_(
+            func.jsonb_array_length(Task.configuration["schedule_times"]) > 0,
+            Task.configuration["schedule_cron"].as_string() != "",
+        )
         query, count = query.where(configured), count.where(configured)
         if schedule in ("enabled", "paused"):
             enabled = Task.configuration["schedule_enabled"].as_boolean().is_(schedule == "enabled")
@@ -229,9 +233,17 @@ def task_overview(db: DatabaseSession, user: Admin) -> dict[str, int]:
         ).all()
     }
     return {
-        "tasks_total": db.scalar(select(func.count(Task.id))) or 0,
+        "tasks_total": db.scalar(
+            select(func.count(Task.id)).where(
+                Task.configuration["_deleted_at"].as_string().is_(None)
+            )
+        )
+        or 0,
         "schedules_enabled": db.scalar(
-            select(func.count(Task.id)).where(Task.next_scheduled_at.is_not(None))
+            select(func.count(Task.id)).where(
+                Task.next_scheduled_at.is_not(None),
+                Task.configuration["_deleted_at"].as_string().is_(None),
+            )
         )
         or 0,
         "runs_queued": groups.get("queued", 0),

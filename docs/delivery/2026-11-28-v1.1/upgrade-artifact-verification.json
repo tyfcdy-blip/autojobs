@@ -1,0 +1,22 @@
+{
+  "package": "AutoJobs-Upgrade-1.1.0-20261128-r5",
+  "archive": "data/tmp/v11-delivery/AutoJobs-Upgrade-1.1.0-20261128-r5.tar.gz",
+  "archive_sha256": "bea05d674862afd327489b7f59f55934ff15e9590fb858ff898ce0eda0de3af6",
+  "archive_bytes": 62412002,
+  "manifest_sha256": "e7a431645f8ab253ec225b6b788fbbeeffbe0416c306129016c801b64d79a63b",
+  "image": {
+    "tag": "autojobs-server:1.1.0-20261128-r4",
+    "id": "sha256:27c183c35f9e9a52d1a3c79eb4a053fbce1128e2bfbcc5467b45b4f51cb0fb28",
+    "platform": "linux/amd64"
+  },
+  "verified_archive_files": 22,
+  "checksum_format": "UTF-8 without BOM, LF",
+  "upgrade_sources_match": {
+    "upgrade.sh": "1db4c1dac087d3de4ecbf4bb9235a3d427451a26ef81128dc10f5803d6a5ca2f",
+    "upgrade_server.py": "e275e91b3ef37a645d46831608a3f2aaae47fa077e4b0a5225edca808dbfc504",
+    "upgrade_support.py": "64db3b40b00121fc1b47fbed1dcdd1ac464d8db8dedcda5b0a11277f14e9246d",
+    "upgrade_probe.py": "6279e28ed235a76999312f8176faac2b03b43d75d5197600173cfe2e0ec186d6",
+    "UPGRADE.md": "ee8942c5e7ec6232a53c10b2fd02c4f4ca112aea0f1aa8eabb028e70929bc81b"
+  },
+  "passed": true
+}

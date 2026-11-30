@@ -107,6 +107,13 @@ def test_bundle_has_only_explicit_payload_and_matching_hashes(bundle_inputs: dic
     assert config == {"format_version": 1, "server_url": "https://192.168.1.5:8443", "ca_mode": "custom"}
 
 
+def test_bundle_preserves_full_dotted_release_name(bundle_inputs: dict) -> None:
+    destination = bundle_inputs["destination"].with_name("AutoJobs-Agent-1.1.0-20261128")
+    archive, checksum = builder.build_bundle(**{**bundle_inputs, "destination": destination})
+    assert archive.name == "AutoJobs-Agent-1.1.0-20261128.zip"
+    assert checksum.read_text().split("  ", 1)[1].strip() == archive.name
+
+
 @pytest.mark.parametrize("origin", ["http://192.168.1.5:8000", "https://admin:secret@host", "https://host/a/../path", "https://host?token=secret", "https://host/#x", "https://host:0", "https://host:abc", "https://host\n", "https://host\\evil",
                                   "https://host/a//b", "https://host/a/%2e%2e/b", "https://host/a%2fb", "https://host/path?", "https://host/path#", "https://host/path\x7f"])
 def test_builder_rejects_invalid_or_sensitive_origin(origin: str) -> None:

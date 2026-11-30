@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import Any, Literal
 
 from autojobs_protocol.models import MAX_SEQUENCE, ActiveRun, Heartbeat
 from pydantic import ValidationError
 
 from autojobs_agent.cloud.client import DeviceClient, machine_info
+from autojobs_agent.cloud.connection_history import append_connection_event
 from autojobs_agent.cloud.credentials import CredentialStore, Registration
 from autojobs_agent.cloud.errors import CloudError
 from autojobs_agent.cloud.state import STATUS_FILE, ConnectionState
@@ -38,6 +40,32 @@ class DeviceReporter:
         self._last_success_at: float | None = None
         self._interval = 15.0
         self._health: ConnectionState | None = None
+        self._failures = 0
+        self._first_failure_at: float | None = None
+        self._snapshot_failures = 0
+        self._snapshot_first_failure_at: float | None = None
+        self._history_error_logged = False
+
+    def _record(
+        self, event: Literal["failed", "recovered", "connected", "stopped"], *,
+        stage: Literal["startup", "heartbeat", "local_snapshot"] = "heartbeat",
+        code: str | None = None, exception_type: str | None = None,
+    ) -> None:
+        local = stage == "local_snapshot"
+        try:
+            append_connection_event(
+                self.state_dir, occurred_at=time.time(), stage=stage, event=event, code=code,
+                exception_type=exception_type,
+                consecutive_failures=self._snapshot_failures if local else self._failures,
+                first_failure_at=self._snapshot_first_failure_at if local else self._first_failure_at,
+                last_success_at=self._last_success_at,
+            )
+            self._history_error_logged = False
+        except (OSError, ProtocolError, ValueError):
+            # 诊断介质失败不能再阻断心跳；固定告警只写一次，不输出原始异常或路径。
+            if not self._history_error_logged:
+                logging.getLogger(__name__).warning("connection_history_write_failed")
+                self._history_error_logged = True
 
     def _publish(self, status: str, *, error_code: str | None = None) -> None:
         registration = self._registration
@@ -53,12 +81,19 @@ class DeviceReporter:
         })
         atomic_json(self.state_dir / STATUS_FILE, self._health.model_dump())
 
-    def _report_error(self, code: str) -> None:
+    def _report_error(
+        self, code: str, *, exception_type: str | None = None,
+        stage: Literal["startup", "heartbeat"] = "heartbeat",
+    ) -> None:
         with self._state_lock:
             if self._stop.is_set():
                 return
             if code == "DEVICE_UNAUTHORIZED":
                 self._revoked = True
+            self._failures += 1
+            if self._first_failure_at is None:
+                self._first_failure_at = time.time()
+            self._record("failed", stage=stage, code=code, exception_type=exception_type)
             # 发送失败时无法知道服务端是否已接收；恢复后先核对序号，再采集当前状态。
             # 不能把断网前的空闲快照作为新心跳补发，否则会暂时掩盖本机正在运行的任务。
             self._synced = False
@@ -79,13 +114,13 @@ class DeviceReporter:
                 return self
             self._registration = self.store.load()
             self._interval = float(self._registration.identity.heartbeat_interval_seconds)
-            self._publish("connecting")
             self._thread = threading.Thread(target=self._run, name="autojobs-device-reporter", daemon=True)
             self._thread.start()
         except CloudError as exc:
-            self._report_error(exc.code)
-        except Exception:
-            self._report_error("LOCAL_REPORTER_START_FAILED")
+            self._report_error(exc.code, exception_type=type(exc).__name__, stage="startup")
+        except Exception as error:
+            self._report_error("LOCAL_REPORTER_START_FAILED", exception_type=type(error).__name__,
+                               stage="startup")
         return self
 
     def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None,
@@ -94,6 +129,7 @@ class DeviceReporter:
         with self._state_lock:
             self._stop.set()
             if self._registration is not None and not self._revoked:
+                self._record("stopped")
                 try:
                     self._publish("offline")
                 except (OSError, ProtocolError, ValidationError):
@@ -106,19 +142,29 @@ class DeviceReporter:
         try:
             assert self._registration is not None
             registration = self._registration
-            self._client = (self._client_factory(registration.server_url) if registration.ca_pem is None
-                            else self._client_factory(registration.server_url, ca_pem=registration.ca_pem))
             while not self._stop.is_set() and not self._revoked:
+                stage: Literal["startup", "heartbeat"] = "startup" if self._client is None else "heartbeat"
                 try:
+                    if self._client is None:
+                        # 状态写入或客户端构造的暂时失败也需重试，不能使后台线程永久退出。
+                        with self._state_lock:
+                            if self._stop.is_set():
+                                return
+                            self._publish("connecting")
+                        self._client = (
+                            self._client_factory(registration.server_url) if registration.ca_pem is None
+                            else self._client_factory(registration.server_url, ca_pem=registration.ca_pem)
+                        )
                     self.report_once()
                 except CloudError as exc:
-                    self._report_error(exc.code)
-                except Exception:
-                    self._report_error("LOCAL_REPORT_FAILED")
+                    self._report_error(exc.code, exception_type=type(exc).__name__, stage=stage)
+                except Exception as error:
+                    self._report_error("LOCAL_REPORT_FAILED", exception_type=type(error).__name__,
+                                       stage=stage)
                 if not self._revoked:
                     self._stop.wait(self._interval)
-        except Exception:
-            self._report_error("LOCAL_REPORTER_FAILED")
+        except Exception as error:
+            self._report_error("LOCAL_REPORTER_FAILED", exception_type=type(error).__name__)
         finally:
             if self._client is not None:
                 self._client.close()
@@ -148,16 +194,25 @@ class DeviceReporter:
                 self._interval = float(identity.heartbeat_interval_seconds)
                 self._synced = True
         if self._pending is None:
-            snapshot = StatusReader(self.state_dir).get_status()
+            snapshot = StatusReader(self.state_dir).get_heartbeat_status()
             active: dict[str, Any] | None = snapshot["active_run"]
             with self._state_lock:
                 if self._stop.is_set():
                     return
+                if snapshot["error_code"]:
+                    self._snapshot_failures += 1
+                    if self._snapshot_first_failure_at is None:
+                        self._snapshot_first_failure_at = time.time()
+                    self._record("failed", stage="local_snapshot", code=snapshot["error_code"])
+                elif self._snapshot_failures:
+                    self._record("recovered", stage="local_snapshot")
+                    self._snapshot_failures = 0
+                    self._snapshot_first_failure_at = None
                 if registration.sequence >= MAX_SEQUENCE:
                     raise CloudError("SEQUENCE_EXHAUSTED", "设备序号已达到上限，需要管理员核实。")
                 heartbeat = Heartbeat(
                     protocol_version="0.1", sequence=registration.sequence + 1,
-                    worker_online=snapshot["worker"]["online"],
+                    worker_online=snapshot["worker_online"],
                     active_run=ActiveRun.model_validate({key: active[key] for key in ("run_id", "task_id", "state")}) if active else None,
                     machine=machine_info(),
                 )
@@ -171,6 +226,11 @@ class DeviceReporter:
             if self._stop.is_set():
                 return
             self._pending = None
+            first_success = self._last_success_at is None
             self._last_success_at = time.time()
             self._interval = float(receipt.heartbeat_interval_seconds)
-            self._publish("connected")
+            self._publish("connected", error_code="LOCAL_STATUS_UNAVAILABLE" if self._snapshot_failures else None)
+            if self._failures or first_success:
+                self._record("recovered" if self._failures else "connected")
+            self._failures = 0
+            self._first_failure_at = None

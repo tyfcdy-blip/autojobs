@@ -10,9 +10,11 @@ import subprocess
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from itertools import chain
 from pathlib import Path
+from typing import Any
 
 import httpx
 from cryptography import x509
@@ -102,7 +104,11 @@ def certificates() -> dict[str, str]:
 
 
 def verify(
-    bundle: Path, evidence: Path, *, container_bootstrap: bool = False
+    bundle: Path,
+    evidence: Path,
+    *,
+    container_bootstrap: bool = False,
+    after_install: Callable[[dict[str, Any]], dict[str, object]] | None = None,
 ) -> dict[str, object]:
     marker = uuid.uuid4().hex[:12]
     project = "autojobs-install-check-" + marker
@@ -579,6 +585,30 @@ def verify(
                 "-f",
                 mount + "/release/compose.shared.yml",
             ]
+            if after_install is not None:
+                # 升级验收复用同一真实旧版安装和有归属校验的清理，不执行卸载式回退。
+                report.update(
+                    after_install(
+                        {
+                            "runner": runner,
+                            "mount": mount,
+                            "project": project,
+                            "postgres": postgres,
+                            "nginx": nginx,
+                            "proxy": proxy,
+                            "database_network": database,
+                            "password": password,
+                            "compose": compose,
+                            "sql": sql,
+                            "marker": marker,
+                            "port": port,
+                            "ca": ca,
+                            "evidence": evidence,
+                        }
+                    )
+                )
+                report["passed"] = True
+                return report
             seed = """
 from autojobs.settings import Settings
 from autojobs.persistence.database import Database

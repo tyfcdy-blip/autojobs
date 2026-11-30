@@ -245,7 +245,8 @@ def test_reporter_commands_and_authorization_use_bound_ca(
 
     reporter = DeviceReporter(tmp_path, client_factory=factory)
     reporter._registration = registered
-    reporter._stop.set()
+    # 让初始化实际执行后退出；提前停止的报告器不应再创建客户端。
+    monkeypatch.setattr(reporter, "report_once", reporter._stop.set)
     reporter._run()
     remote = RemoteExecution(tmp_path)
     remote._stop.set()

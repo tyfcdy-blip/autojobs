@@ -152,21 +152,31 @@ def enqueue_notification(
 
 
 def notify_run(db: Session, run: Run, now: datetime) -> None:
-    if run.state in ("cancelled", "stopped") or (
-        run.state == "succeeded"
-        and (run.operation != "run" or not run.snapshot.get("notify_success"))
+    if (
+        run.operation == "check"
+        or run.state in ("cancelled", "stopped")
+        or (
+            run.state == "succeeded"
+            and (run.operation != "run" or not run.snapshot.get("notify_success"))
+        )
     ):
         return
-    payload = json.dumps(redact(run.result), ensure_ascii=False) if run.result else ""
-    state_name = {
-        "succeeded": "成功",
-        "failed": "失败",
-        "queue_expired": "排队超时",
-        "timed_out": "运行超时",
-        "missed": "漏跑",
-        "reconciling": "执行待核实",
-    }.get(run.state, run.state)
-    text = f"AutoJobs · {run.task_name}\n运行：{run.id}\n状态：{state_name}\n{run.message}\n返回值：{payload}"
+    from autojobs.persistence.models import Device
+    from autojobs.services.notification_format import run_message
+
+    device = db.get(Device, run.device_id)
+    text = run_message(
+        task_name=redact(run.task_name),
+        device_name=redact(device.name if device else "未知电脑"),
+        run_id=run.id,
+        state=run.state,
+        source=run.source,
+        operation=run.operation,
+        now=now,
+        message=redact(run.message),
+        result=redact(run.result),
+        error_code=run.error_code,
+    )
     enqueue_notification(db, f"run:{run.id}:{run.state}", run.state, text, now, run.id)
 
 
@@ -189,7 +199,7 @@ def test_channel(db: Session, channel_id: str, now: datetime) -> Notification:
 
 
 def delivery_view(notice: Notification) -> dict[str, Any]:
-    return {
+    result = {
         key: getattr(notice, key)
         for key in (
             "id",
@@ -205,6 +215,10 @@ def delivery_view(notice: Notification) -> dict[str, Any]:
             "next_attempt_at",
         )
     }
+    if notice.state == "suppressed":
+        # 存量表的尝试时间非空；终态展示不再暴露一个不会执行的重试时间。
+        result["next_attempt_at"] = None
+    return result
 
 
 def send_one(
@@ -219,6 +233,13 @@ def send_one(
     )
     if notice is None:
         return False
+    # 升级前排队的检查告警也执行新策略，保留记录但不触发网络投递。
+    run = db.get(Run, notice.run_id) if notice.run_id else None
+    if run is not None and run.operation == "check":
+        notice.state = "suppressed"
+        notice.last_error = "环境检查通知已按静默规则停止投递。"
+        db.commit()
+        return True
     notice.attempts += 1
     try:
         channel = get_channel(db, notice.channel_id or "")
@@ -243,17 +264,14 @@ def send_one(
         with httpx.Client(
             timeout=8, trust_env=False, follow_redirects=False, transport=transport
         ) as client:
-            content = (
-                notice.message
-                if len(notice.message) <= 3500
-                else notice.message[:3400] + "\n（内容较长，完整返回值请查看中台运行记录。）"
-            )
+            from autojobs.services.notification_format import markdown_payload
+
             started = time.monotonic()
             with client.stream(
                 "POST",
                 url,
                 headers={"Accept-Encoding": "identity"},
-                json={"msgtype": "text", "text": {"content": content}},
+                json=markdown_payload(notice.message),
             ) as response:
                 if response.headers.get("content-encoding", "identity") != "identity":
                     raise ValueError("unexpected compression")

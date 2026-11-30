@@ -9,6 +9,8 @@ from autojobs_protocol.models import DeviceId, ProtocolModel, plain_text
 from autojobs_protocol.parameters import TaskParameter, validate_parameters
 from pydantic import Field, field_validator
 
+from autojobs.services.schedules import validate_cron
+
 
 class TaskInput(ProtocolModel):
     name: str = Field(min_length=1, max_length=80)
@@ -20,10 +22,13 @@ class TaskInput(ProtocolModel):
     notify_success: bool = False
     schedule_times: list[str] = Field(default_factory=list, max_length=24)
     schedule_enabled: bool = False
+    schedule_mode: Literal["daily", "cron"] = "daily"
+    schedule_cron: str = Field(default="", max_length=160)
     parameters: list[TaskParameter] = Field(default_factory=list, max_length=64)
 
     _plain = field_validator("name")(plain_text)
     _parameters = field_validator("parameters")(validate_parameters)
+    _cron = field_validator("schedule_cron")(validate_cron)
 
     @field_validator("python")
     @classmethod

@@ -14,9 +14,9 @@ export function errorMessage(error: unknown): string {
 export function createApi(onUnauthorized: () => void) {
   const prefix = `${validateBasePath(import.meta.env.BASE_URL)}api`;
   let csrfToken: string | null = null;
-  async function request<T>(path: string, parser: (value: unknown) => T, options: { signal: AbortSignal; body?: object; login?: boolean; method?: 'POST' | 'PUT'; file?: File }): Promise<T> {
+  async function request<T>(path: string, parser: (value: unknown) => T, options: { signal: AbortSignal; body?: object; login?: boolean; method?: 'POST' | 'PUT' | 'DELETE'; file?: File }): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (options.body || options.file) {
+    if (options.body || options.file || options.method === 'DELETE') {
       headers['Content-Type'] = options.file ? (options.file.name.toLowerCase().endsWith('.zip') ? 'application/zip' : 'application/octet-stream') : 'application/json';
       if (!options.login && csrfToken) headers['X-CSRF-Token'] = csrfToken;
     }
@@ -34,6 +34,8 @@ export function createApi(onUnauthorized: () => void) {
         422: '填写内容不符合要求，请检查后重试。', 429: '尝试次数过多，请稍后再试。',
       };
       const knownErrors: Record<string, string> = {
+        INVALID_SCHEDULE: '定时设置无效，请检查五段 Cron 表达式、日期和模式。',
+        TASK_HAS_ACTIVE_RUNS: '此任务仍有排队、执行中或待核实的轮次，请先处理完成再删除。',
         VERSION_REQUIRED: '请先上传脚本版本，再运行或开启定时。',
         AGENT_UPGRADE_REQUIRED: '该任务使用运行参数，请先将执行端升级至 0.3.0 或以上。',
         DEVICE_REVOKED: '执行电脑的连接已撤销，请编辑任务重新选择电脑。',
@@ -75,6 +77,7 @@ export function createApi(onUnauthorized: () => void) {
     revoke: (id: string, signal: AbortSignal) => request(`/devices/${encodeURIComponent(id)}/revoke`, parseDevice, { signal, body: {} }),
     tasks: (page: number, signal: AbortSignal, schedule: ScheduleFilter = 'all') => request(`/tasks?page=${page}&page_size=20&schedule=${schedule}`, parsePage(parseTask), { signal }),
     task: (id: string, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}`, parseTask, { signal }),
+    deleteTask: (id: string, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}`, () => undefined, { signal, method: 'DELETE' }),
     saveTask: (id: string | null, body: TaskInput, signal: AbortSignal) => request(id ? `/tasks/${encodeURIComponent(id)}` : '/tasks', parseTask, { signal, body, method: id ? 'PUT' : 'POST' }),
     upload: (id: string, file: File, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}/versions?filename=${encodeURIComponent(file.name)}`, parseVersion, { signal, file }),
     versions: (id: string, page: number, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}/versions?page=${page}&page_size=20`, parsePage(parseVersion), { signal }),

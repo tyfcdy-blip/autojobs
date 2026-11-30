@@ -1,0 +1,26 @@
+{
+  "artifacts": [
+    {
+      "file": "AutoJobs-Agent-1.1.0-20261128.zip",
+      "sha256": "6cbacd15ee04a4d76e25118dabf32ec66a2d56cc932fb614a7fb7a9f64321a99",
+      "size_bytes": 10576792
+    },
+    {
+      "file": "AutoJobs-Server-1.1.0-20261128-r4.tar.gz",
+      "sha256": "689dda385e5a3a751450cb07d7e81fca9cff91158ae13801dd81dfde8511c7da",
+      "size_bytes": 62386814
+    }
+  ],
+  "server_image": {
+    "tag": "autojobs-server:1.1.0-20261128-r4",
+    "id": "sha256:27c183c35f9e9a52d1a3c79eb4a053fbce1128e2bfbcc5467b45b4f51cb0fb28",
+    "platform": "linux/amd64"
+  },
+  "source": {
+    "base_commit": "d8c2458b6cec7db0acf929cb0848c3a900fb58a1",
+    "working_tree_dirty": true,
+    "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+  },
+  "internal_hashes_verified": true,
+  "archive_layout_verified": true
+}

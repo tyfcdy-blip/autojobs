@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from autojobs.api.middleware import RequestBoundary
 from autojobs.api.operation_routes import router as operation_router
 from autojobs.api.routes import router
+from autojobs.api.task_deletion_routes import router as task_deletion_router
 from autojobs.errors import ServiceError
 from autojobs.persistence.database import Database
 from autojobs.settings import Settings
@@ -37,7 +38,7 @@ def create_app(
 
     app = FastAPI(
         title="AutoJobs M1A",
-        version="0.1.0",
+        version="1.1.0",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -74,4 +75,5 @@ def create_app(
 
     app.include_router(router)
     app.include_router(operation_router)
+    app.include_router(task_deletion_router)
     return app
