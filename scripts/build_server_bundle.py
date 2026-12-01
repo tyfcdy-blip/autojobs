@@ -35,6 +35,7 @@ DEPLOY_FILES = (
     "upgrade_server.py",
     "upgrade_support.py",
     "upgrade_probe.py",
+    "upgrade_nginx.py",
     "UPGRADE.md",
 )
 STATIC_EXTENSIONS = frozenset(

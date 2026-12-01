@@ -18,6 +18,15 @@ class RequestBoundary:
             await self.app(scope, receive, send)
             return
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
+        if scope["path"] == "/api/mcp/":
+            # MCP 使用独立 Bearer 鉴权及 SDK 28MiB 有界读取；其它 REST 写入边界不变。
+            # 非浏览器可不带 Origin，浏览器来源仍必须显式列入白名单。
+            origin = headers.get(b"origin")
+            if origin is not None and origin.decode("latin-1") not in self.allowed_origins:
+                await self.reject(scope, receive, send, 403, "ORIGIN_REJECTED", "请求来源未获允许。")
+                return
+            await self.app(scope, receive, send)
+            return
         upload = scope["method"] == "POST" and re.fullmatch(
             r"/api/tasks/[0-9a-f-]{36}/versions", scope["path"]
         )

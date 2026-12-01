@@ -1,8 +1,18 @@
 # autojobs 自动化脚本控制中台
 
+2.0.1 新增钉钉渠道离线提醒等待时间（默认5分钟，恢复连接则静默）及渠道删除，见[使用说明](docs/runbooks/v2.0.1-notifications.md)。实际开发和验证状态见[交付记录](docs/delivery/2026-12-01-v2.0.1/report.md)，不表示生产已更新。
+
+2.0.1 保留配置更新包支持从现有1.1或2.0更新，见[服务器命令](docs/runbooks/v2.0.1-production-upgrade.md)和[发布验证记录](docs/delivery/2026-12-01-v2.0.1-release/report.md)。GitHub当前交付分支为`codex/v2.0`，累计包含2.0与2.0.1；历史交付记录中的“未提交”是当时状态，实际推送以本轮最终回执及远端为准。
+
 企业内部自动化脚本控制中台，现已实现任务上传分发、每日/Cron定时、同机串行队列、远程运行与停止、设备状态、环境管理、结果日志和钉钉通知。网页包含总览、任务管理、执行电脑、运行记录、环境管理、通知中心。2026-11-30已收到1.1中台生产升级完成回执；现场执行端更新和最终业务验收另行进行。
 
 ## 运行当前版本
+
+2.0 开发新增远程 MCP 与授权令牌：中台“**MCP 接入**”页面生成、查看和撤销令牌，使用者通过 Skill 完成脚本上传、环境检查、运行、参数与每日/Cron定时。已增加“**账号管理**”和账号级任务归属：个人令牌只维护本人账号任务，平台管理员令牌管理全平台，管理员可选择个人/平台只读。见 [账号与令牌说明](docs/runbooks/accounts-and-tokens.md)、[2.0 使用说明](docs/runbooks/v2.0-mcp.md)、[MCP 架构与权限](docs/architecture/mcp-v2.md)。生产回执仍为 1.1；2.0 需要新增令牌、账号归属迁移和 MCP 代理配置，不可直接套用 1.1 的无迁移升级包。
+
+2026-12-01 已完成2.0专用升级包及隔离的正常升级、迁移故障恢复、错库拒绝演练；生产尚待操作者执行。见 [服务器升级步骤](docs/runbooks/v2.0-production-upgrade.md) 和 [升级交付与测试证据](docs/delivery/2026-12-01-v2-production-upgrade/report.md)。原安装目录、账号、配对、任务定时及钉钉配置沿用。
+
+2026-12-01 已启动本地2.0并准备7个演示任务，另新增两个普通成员和3个个人归属示例：[本地体验与测试数据](docs/runbooks/v2.0-local-acceptance.md)。网页入口 `http://127.0.0.1:5173/`，原本地账号沿用；包含一个已开启的每小时安全汇总计划，可在任务管理暂停。
 
 交给维护人员的完整说明：[AutoJobs 中台操作手册](docs/runbooks/autojobs中台完整操作手册.md)。覆盖云端执行电脑接入、脚本上传、参数与输出目录、定时、运行记录、钉钉、巡检和排错，可将该 Markdown 文件单独转发；已更新至 1.1 实现；云端是否升级以实际部署为准。
 
@@ -49,7 +59,7 @@ Windows 使用 PowerShell **7.3 或以上版本**时，也可使用以下入口�
 
 ## 项目同步与 1.1
 
-旧版源代码已归档到 GitHub 的 `codex/v1.0-baseline-20261128`，基准 `d8c2458`。1.1 升级边界见 [版本说明](docs/runbooks/v1.1-upgrade.md)，验证证据见 [交付记录](docs/delivery/2026-11-28-v1.1/report.md)。已有生产实例使用 [保留全部配置升级说明](config/deploy/UPGRADE.md)，升级验证和最终产物见 [生产升级记录](docs/delivery/2026-11-28-v1.1/production-upgrade-report.md)，不要重新运行全新安装入口。
+旧版源代码已归档到 GitHub 的 `codex/v1.0-baseline-20261128`，基准 `d8c2458`。1.1 已推送至 `codex/v1.1`，提交 `b75e99f`；2.0 在独立 `codex/v2.0` 开发。1.1 升级边界见 [版本说明](docs/runbooks/v1.1-upgrade.md)，验证证据见 [交付记录](docs/delivery/2026-11-28-v1.1/report.md)。1.1 已有生产实例使用 [保留全部配置升级说明](config/deploy/UPGRADE.md)，升级验证和最终产物见 [生产升级记录](docs/delivery/2026-11-28-v1.1/production-upgrade-report.md)，不要重新运行全新安装入口。
 
 Windows 上可用以下同步入口。每次读取当前系统代理，不写死端口，不修改全局配置，使用官方 GitHub 仓库与既有凭据管理器：
 
@@ -74,6 +84,7 @@ autojobs/
 ├── apps/
 │   ├── backend/              FastAPI 认证/设备服务、PostgreSQL 迁移与测试
 │   ├── frontend/             Vue 中台登录、设备页面、组件及浏览器测试
+│   ├── mcp/                  2.0 MCP 工具、资源与协议测试，由后端托管远程入口
 │   ├── jobs/                 独立批处理预留，当前未启用
 │   └── agent/                Windows 执行端、可选心跳、只读窗口与测试
 ├── packages/protocol/        后端与执行端共用的设备通信协议

@@ -14,9 +14,12 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from install_container import BootstrapError, image_identity, plain_path, verify_payload
+from upgrade_nginx import apply_proxy, plan_proxy, prepare_proxy, verify_proxy
 from upgrade_support import (
     DOCKER,
     SERVICES,
+    SOURCE_REVISION,
+    TARGET_REVISION,
     UpgradeError,
     atomic,
     backup_database,
@@ -27,6 +30,7 @@ from upgrade_support import (
     identity,
     inspect,
     layout,
+    migrate,
     prepare_assets,
     private_path,
     probe,
@@ -38,11 +42,20 @@ from upgrade_support import (
     same_snapshot,
     save,
     sha,
+    stop_migration,
     unchanged,
+    validate_container,
     wait_api,
 )
 
-REQUIRED = {"upgrade.sh", "upgrade_server.py", "upgrade_support.py", "upgrade_probe.py"}
+REQUIRED = {
+    "upgrade.sh",
+    "upgrade_server.py",
+    "upgrade_support.py",
+    "upgrade_probe.py",
+    "upgrade_nginx.py",
+}
+MIGRATION_PHASES = {"migrating", "migrated", "migration_blocked", "verified"}
 OPEN_PHASES = {
     "opening_api",
     "api_open",
@@ -137,6 +150,44 @@ def expected_files(installed: Path, override: Optional[Path]) -> List[str]:
     )
 
 
+def supported_source(snapshot: Dict[str, Any], installation_id: str) -> str:
+    revisions = snapshot.get("revision")
+    if revisions not in ([SOURCE_REVISION], [TARGET_REVISION]):
+        raise UpgradeError("源数据库版本不在本升级包支持的0002/0004范围。")
+    revision = revisions[0]
+    identity(snapshot, installation_id, revision)
+    return revision
+
+
+def proxy_state(
+    state: Dict[str, Any], previous: Optional[Dict[str, Any]]
+) -> Dict[str, Any]:
+    """承接已核验的上一轮片段摘要，不改初次安装记录或接管未知文件。"""
+    if not previous or not previous.get("proxy"):
+        return state
+    restored = previous["phase"] == "recovered"
+    if restored:
+        unchanged_configuration(previous)
+        if (
+            sha(Path(previous["frontend"]) / "index.html")
+            != previous["old_index_sha256"]
+        ):
+            raise UpgradeError("已恢复的旧首页已被修改，拒绝重新升级。")
+    elif previous["phase"] != "complete":
+        raise UpgradeError("代理承接要求上次升级已完成或已安全恢复。")
+    proxy = previous["proxy"]
+    if (
+        proxy["snippet"] != state["nginx"]["snippet"]
+        or proxy["site"] != state["nginx"]["site"]
+    ):
+        raise UpgradeError("上一轮代理归属与原安装不一致。")
+    result = json.loads(json.dumps(state))
+    result["nginx"]["snippet_sha256"] = (
+        proxy["before_sha256"] if restored else proxy["after_sha256"]
+    )
+    return result
+
+
 def check(
     installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]
 ) -> Tuple[
@@ -148,7 +199,11 @@ def check(
     Dict[str, Any],
 ]:
     if previous and previous["phase"] not in ("complete", "recovered"):
-        raise UpgradeError("发现未完成升级；先运行recover，不得覆盖恢复记录。")
+        raise UpgradeError(
+            "发现未完成升级；先查看status，迁移已开始时用同包resume，不得覆盖恢复记录。"
+        )
+    if previous and previous["phase"] == "complete":
+        status(installed, previous)
     manifest = verify_payload(bundle)
     if not REQUIRED <= manifest["files"].keys():
         raise UpgradeError("候选包缺少完整升级文件或校验清单。")
@@ -176,9 +231,10 @@ def check(
         (bundle / "upgrade_probe.py").read_bytes(),
         expected_image=existing["autojobs-api"]["Image"],
     )
-    identity(snapshot, state["installation_id"])
+    supported_source(snapshot, state["installation_id"])
     if snapshot["active_runs"]:
         raise UpgradeError("仍有运行、排队或待核实轮次；先处理完成，定时开关不必修改。")
+    plan_proxy(proxy_state(state, previous), paths, bundle)
     return manifest, state, paths, command, configuration, existing
 
 
@@ -200,7 +256,10 @@ def install_guards(installed: Path, bundle: Path, record: Dict[str, Any]) -> Non
     save(journal_path(installed), record)
     for filename in record["guards"]:
         before = record["files"][filename]
-        if sha(Path(filename)) != before["sha256"]:
+        current = sha(Path(filename))
+        if current == record["guards"][filename]:
+            continue
+        if current != before["sha256"]:
             raise UpgradeError("旧入口在升级期间改变，拒绝覆盖。")
         atomic(Path(filename), content, before["mode"])
 
@@ -214,6 +273,35 @@ def verify_guards(record: Dict[str, Any]) -> None:
 def stage(installed: Path, record: Dict[str, Any], phase: str) -> None:
     record["phase"] = phase
     save(journal_path(installed), record)
+
+
+def unchanged_configuration(
+    record: Dict[str, Any], changing_proxy: bool = False
+) -> None:
+    if (
+        record.get("candidate_override_sha256")
+        and sha(Path(record["candidate_override"]))
+        != record["candidate_override_sha256"]
+    ):
+        raise UpgradeError("本次升级镜像覆盖文件已改变，拒绝继续。")
+    protected = dict(record["protected"])
+    proxy = record.get("proxy")
+    if proxy and changing_proxy:
+        protected.pop(proxy["snippet"], None)
+        if sha(Path(proxy["snippet"])) not in (
+            proxy["before_sha256"],
+            proxy["after_sha256"],
+        ):
+            raise UpgradeError("代理片段已被外部修改，拒绝覆盖现场。")
+    unchanged(protected)
+
+
+def verify_migrated(record: Dict[str, Any], snapshot: Dict[str, Any]) -> None:
+    identity(snapshot, record["installation_id"], TARGET_REVISION)
+    if not snapshot.get("migration_initial") or not same_snapshot(
+        record["frozen"], snapshot.get("legacy_snapshot", {})
+    ):
+        raise UpgradeError("迁移后的原数据摘要或新增字段初始状态不符；保持服务冻结。")
 
 
 def stop(command: List[str]) -> None:
@@ -247,7 +335,15 @@ def create_checked(
 def restore_program(installed: Path, bundle: Path, record: Dict[str, Any]) -> None:
     if record["phase"] in ("complete", "recovered"):
         raise UpgradeError("已完成的升级不能通过recover无条件降级。")
-    unchanged(record["protected"])
+    if record.get("migration_started"):
+        # 即使命令超时，迁移可能已经提交；绝不根据宿主退出码推断可安全降级。
+        stop_migration(record["operation_id"], record["candidate_image_id"])
+        stop(compose(installed, record["settings"], Path(record["candidate_override"])))
+        stage(installed, record, "migration_blocked")
+        raise UpgradeError(
+            "数据库迁移已开始；服务保持冻结，请用同包resume继续新版，禁止旧版接管。"
+        )
+    unchanged_configuration(record)
     if record["phase"] == "backed_up":
         # 尚未冻结的失败不能为了恢复而打断此时刚开始的原任务。
         stage(installed, record, "recovered")
@@ -338,8 +434,16 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
     candidate_id = image_identity(DOCKER, bundle, image)
     transaction = installed / ".autojobs-upgrade" / uuid.uuid4().hex
     transaction.mkdir(mode=0o700)
+    if previous:
+        save(transaction / "previous.json", previous)
     protected = protected_files(installed, state, paths)
+    old_override = active_override(previous)
+    if old_override:
+        protected[str(old_override)] = sha(private_path(old_override))
     files = backup_files(transaction, installed, paths, protected)
+    proxy = prepare_proxy(
+        plan_proxy(proxy_state(state, previous), paths, bundle), transaction
+    )
     override = transaction / "image-override.json"
     save(
         override,
@@ -356,12 +460,14 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
         raise UpgradeError("候选Compose除镜像外还改变了配置，拒绝升级。")
     record = {
         "format_version": 1,
+        "operation_id": transaction.name,
         "installed_dir": str(installed),
         "bundle_dir": str(bundle),
         "bundle_sha256": sha(bundle / "manifest.json"),
         "settings": state["settings"],
         "installation_id": state["installation_id"],
         "candidate_override": str(override),
+        "candidate_override_sha256": sha(override),
         "old_override": str(active_override(previous))
         if active_override(previous)
         else None,
@@ -372,6 +478,10 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
         "backup_dir": str(transaction),
         "protected": protected,
         "files": files,
+        "proxy": proxy,
+        "previous_journal": str(transaction / "previous.json") if previous else None,
+        "source_revision": SOURCE_REVISION,
+        "target_revision": TARGET_REVISION,
         "frontend": str(paths["frontend"]),
         "old_index_sha256": sha(paths["frontend"] / "index.html"),
         "new_index_sha256": manifest["files"]["frontend/index.html"]["sha256"],
@@ -389,7 +499,7 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             (bundle / "upgrade_probe.py").read_bytes(),
             expected_image=existing["autojobs-api"]["Image"],
         )
-        identity(frozen, state["installation_id"])
+        record["source_revision"] = supported_source(frozen, state["installation_id"])
         if frozen["active_runs"]:
             raise UpgradeError("冻结后发现活动轮次；已拒绝升级，定时配置保持不变。")
         record["frozen"] = frozen
@@ -400,14 +510,38 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
         save(journal_path(installed), record)
         if inspect(image)["Id"] != candidate_id:
             raise UpgradeError("候选镜像标签在校验后改变，未让未验证镜像连接数据库。")
+        unchanged_configuration(record)
+        candidate_frozen = probe(
+            candidate,
+            (bundle / "upgrade_probe.py").read_bytes(),
+            expected_image=candidate_id,
+        )
+        if not same_snapshot(frozen, candidate_frozen):
+            raise UpgradeError("新版迁移前读取的原数据库或有效设置不同，拒绝执行迁移。")
+        if record["source_revision"] != TARGET_REVISION:
+            record["migration_started"] = True
+            stage(installed, record, "migrating")
+            migrate(
+                candidate,
+                candidate_id,
+                record["operation_id"],
+                (bundle / "upgrade_probe.py").read_bytes(),
+                frozen,
+            )
         checked = probe(
             candidate,
             (bundle / "upgrade_probe.py").read_bytes(),
             validate=True,
             expected_image=candidate_id,
         )
-        if not same_snapshot(frozen, checked):
-            raise UpgradeError("新旧版本的数据或有效设置摘要不同，拒绝开放新版。")
+        if record.get("migration_started"):
+            verify_migrated(record, checked)
+        else:
+            identity(checked, state["installation_id"], TARGET_REVISION)
+            if not same_snapshot(frozen, checked):
+                raise UpgradeError("补丁升级改变了原数据库或有效设置，拒绝开放新版。")
+        record["post_migration"] = checked
+        stage(installed, record, "migrated")
         record["validation"] = checked.get("validation", {})
         stage(installed, record, "verified")
         create_checked(
@@ -419,6 +553,7 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             existing,
         )
         unchanged(protected)
+        apply_proxy(record["proxy"])
         install_guards(installed, bundle, record)
         atomic(
             paths["frontend"] / "index.html",
@@ -426,12 +561,14 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             record["index_mode"],
         )
         # 在任何新版API对外启动前持久记录风险边界，断电后同样受恢复校验保护。
+        record["api_was_opened"] = True
         stage(installed, record, "opening_api")
         run(candidate + ["start", "autojobs-api"], timeout=120)
         wait_api(candidate)
         stage(installed, record, "api_open")
         public_ready(state["settings"]["public_url"], record["new_index_sha256"])
-        unchanged(protected)
+        unchanged_configuration(record, changing_proxy=True)
+        verify_proxy(record["proxy"])
         verify_guards(record)
         stage(installed, record, "starting_control")
         run(candidate + ["start", "autojobs-control"], timeout=120)
@@ -442,7 +579,7 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             raise UpgradeError("启动后的镜像身份不匹配。")
         stage(installed, record, "complete")
         print(
-            "升级完成：原配置和完整数据库摘要一致，钉钉配置可解密；原定时已由新调度继续管理。",
+            "升级完成：原配置与数据库完整性检查通过，钉钉配置可解密；原定时已由新调度继续管理。",
             flush=True,
         )
         print("备份目录：" + str(transaction), flush=True)
@@ -456,6 +593,10 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             KeyError,
             TypeError,
         ) as recovery_error:
+            if record.get("migration_started"):
+                raise UpgradeError(
+                    "升级迁移尚未完成；请先运行status确认冻结状态，再使用同一完整升级包resume。禁止重装、启动旧版或覆盖数据库。"
+                ) from recovery_error
             raise UpgradeError(
                 "升级未完成且自动恢复未通过安全门禁；禁止重新安装或覆盖数据库，请保留升级记录人工核查。"
             ) from recovery_error
@@ -469,7 +610,9 @@ def status(installed: Path, record: Optional[Dict[str, Any]]) -> None:
         print("尚未通过本升级器更新。")
         return
     if record["phase"] == "complete":
-        unchanged(record["protected"])
+        unchanged_configuration(record, changing_proxy=bool(record.get("proxy")))
+        if record.get("proxy"):
+            verify_proxy(record["proxy"])
         verify_guards(record)
         command = compose(
             installed, record["settings"], Path(record["candidate_override"])
@@ -491,8 +634,8 @@ def status(installed: Path, record: Optional[Dict[str, Any]]) -> None:
 
 def resume(installed: Path, bundle: Path, record: Optional[Dict[str, Any]]) -> None:
     """发布后合法新写入禁止降级，但可以完成同一新版，不回写业务数据。"""
-    if not record or record["phase"] not in OPEN_PHASES:
-        raise UpgradeError("resume仅用于新版已开始开放后的未完成升级。")
+    if not record or record["phase"] not in OPEN_PHASES | MIGRATION_PHASES:
+        raise UpgradeError("resume仅用于迁移已开始或新版已开始开放后的未完成升级。")
     manifest = verify_payload(bundle)
     if (
         record["bundle_sha256"] != sha(bundle / "manifest.json")
@@ -502,13 +645,16 @@ def resume(installed: Path, bundle: Path, record: Optional[Dict[str, Any]]) -> N
     if record["phase"] == "complete":
         status(installed, record)
         return
+    if record.get("migration_started"):
+        resume_migration(installed, bundle, record, manifest)
+        return
     state = read_state(installed)
     if (
         state["installation_id"] != record["installation_id"]
         or state["settings"] != record["settings"]
     ):
         raise UpgradeError("继续升级的安装身份已经变化。")
-    unchanged(record["protected"])
+    unchanged_configuration(record, changing_proxy=bool(record.get("proxy")))
     verify_guards(record)
     if sha(Path(record["frontend"]) / "index.html") != record["new_index_sha256"]:
         raise UpgradeError("新版静态入口已改变，不能猜测恢复。")
@@ -538,7 +684,11 @@ def resume(installed: Path, bundle: Path, record: Optional[Dict[str, Any]]) -> N
             validate=True,
             expected_image=record["candidate_image_id"],
         )
-        identity(checked, state["installation_id"])
+        identity(
+            checked,
+            state["installation_id"],
+            record.get("target_revision", SOURCE_REVISION),
+        )
         # 允许新版已产生的合法业务/心跳记录；部署设置仍必须与冻结证据相同。
         if any(
             checked[key] != record["frozen"][key]
@@ -551,8 +701,10 @@ def resume(installed: Path, bundle: Path, record: Optional[Dict[str, Any]]) -> N
         wait_api(command)
         stage(installed, record, "api_open")
         public_ready(state["settings"]["public_url"], record["new_index_sha256"])
-        unchanged(record["protected"])
+        unchanged_configuration(record, changing_proxy=bool(record.get("proxy")))
         verify_guards(record)
+        if record.get("proxy"):
+            verify_proxy(record["proxy"])
         stage(installed, record, "starting_control")
         run(command + ["start", "autojobs-control"], timeout=120)
         _, final = containers(
@@ -576,6 +728,163 @@ def resume(installed: Path, bundle: Path, record: Optional[Dict[str, Any]]) -> N
             ) from exc
         raise UpgradeError(
             "继续升级未通过；保留新版数据、调度已停止，请修复原因后重新resume。"
+        ) from None
+
+
+def verify_resume_runtime(
+    installed: Path, record: Dict[str, Any], command: List[str]
+) -> None:
+    """中断时容器可处于原版或候选版，但不能接管外部改动或其他项目。"""
+    configuration = json.loads(run(command + ["config", "--format", "json"]))
+    for service in SERVICES:
+        identifiers = run(command + ["ps", "--all", "-q", service]).split()
+        if len(identifiers) != 1:
+            raise UpgradeError("继续迁移要求每项服务有一个归属已确认的容器。")
+        current = inspect(identifiers[0])
+        original = record["old_runtime"][service]
+        definition = dict(configuration["services"][service])
+        if current["Image"] == record["candidate_image_id"]:
+            allowed = expected_files(installed, Path(record["candidate_override"]))
+        elif current["Image"] == record["old_images"][service]:
+            definition["image"] = original["Config"]["Image"]
+            allowed = expected_files(
+                installed,
+                Path(record["old_override"]) if record.get("old_override") else None,
+            )
+        else:
+            raise UpgradeError("现有容器镜像不属于升级前或本次候选版本，拒绝接管。")
+        validate_container(
+            current,
+            service,
+            installed,
+            record["settings"],
+            definition,
+            allowed,
+            running=False,
+        )
+        ensure_runtime_preserved(original, current)
+
+
+def resume_migration(
+    installed: Path, bundle: Path, record: Dict[str, Any], manifest: Dict[str, Any]
+) -> None:
+    """显式迁移一旦开始，只能完成同一目标版本；保留冻结前备份与所有新写入。"""
+    state = read_state(installed)
+    if (
+        state["installation_id"] != record["installation_id"]
+        or state["settings"] != record["settings"]
+        or record.get("source_revision") != SOURCE_REVISION
+        or record.get("target_revision") != TARGET_REVISION
+    ):
+        raise UpgradeError("继续迁移的安装身份或版本边界已经变化。")
+    unchanged_configuration(record, changing_proxy=True)
+    for filename, expected in record.get("guards", {}).items():
+        if sha(Path(filename)) not in (expected, record["files"][filename]["sha256"]):
+            raise UpgradeError("升级入口已被外部修改，拒绝覆盖。")
+    index = Path(record["frontend"]) / "index.html"
+    if sha(index) not in (record["old_index_sha256"], record["new_index_sha256"]):
+        raise UpgradeError("静态入口已被外部修改，拒绝覆盖。")
+    candidate_id = image_identity(DOCKER, bundle, manifest["image"]["tag"])
+    if candidate_id != record["candidate_image_id"]:
+        raise UpgradeError("继续迁移的镜像身份不匹配。")
+    override = Path(record["candidate_override"])
+    command = compose(installed, record["settings"], override)
+    verify_resume_runtime(installed, record, command)
+    try:
+        stop_migration(record["operation_id"], candidate_id)
+        stop(command)
+        current = probe(
+            command,
+            (bundle / "upgrade_probe.py").read_bytes(),
+            expected_image=candidate_id,
+        )
+        revisions = current["revision"]
+        if revisions not in ([SOURCE_REVISION], ["0003_mcp_tokens"], [TARGET_REVISION]):
+            raise UpgradeError("中断后的数据库版本不在本次迁移链中。")
+        identity(current, record["installation_id"], revisions[0])
+        opened = record.get("api_was_opened", False)
+        if opened and revisions != [TARGET_REVISION]:
+            raise UpgradeError("已开放新版的数据库版本发生变化，禁止重放迁移。")
+        if not opened:
+            legacy = (
+                current
+                if revisions == [SOURCE_REVISION]
+                else current.get("legacy_snapshot", {})
+            )
+            if not same_snapshot(record["frozen"], legacy) or (
+                revisions != [SOURCE_REVISION] and not current.get("migration_initial")
+            ):
+                raise UpgradeError(
+                    "迁移中断期间原数据或新增初始状态改变，保持服务冻结。"
+                )
+        if revisions != [TARGET_REVISION]:
+            stage(installed, record, "migrating")
+            migrate(
+                command,
+                candidate_id,
+                record["operation_id"],
+                (bundle / "upgrade_probe.py").read_bytes(),
+                record["frozen"],
+            )
+        checked = probe(
+            command,
+            (bundle / "upgrade_probe.py").read_bytes(),
+            validate=True,
+            expected_image=candidate_id,
+        )
+        identity(checked, record["installation_id"], TARGET_REVISION)
+        if not opened:
+            verify_migrated(record, checked)
+        elif any(
+            checked[key] != record["frozen"][key]
+            for key in ("settings_sha256", "environment_sha256")
+        ):
+            raise UpgradeError("继续升级时部署设置发生变化。")
+        record["resumed_snapshot"] = checked
+        stage(installed, record, "migrated")
+        create_checked(
+            command,
+            installed,
+            record["settings"],
+            override,
+            {service: candidate_id for service in SERVICES},
+            record["old_runtime"],
+        )
+        unchanged_configuration(record, changing_proxy=True)
+        apply_proxy(record["proxy"])
+        install_guards(installed, bundle, record)
+        atomic(
+            index, (bundle / "frontend/index.html").read_bytes(), record["index_mode"]
+        )
+        record["api_was_opened"] = True
+        stage(installed, record, "opening_api")
+        run(command + ["start", "autojobs-api"], timeout=120)
+        wait_api(command)
+        stage(installed, record, "api_open")
+        public_ready(record["settings"]["public_url"], record["new_index_sha256"])
+        unchanged_configuration(record, changing_proxy=True)
+        verify_proxy(record["proxy"])
+        verify_guards(record)
+        stage(installed, record, "starting_control")
+        run(command + ["start", "autojobs-control"], timeout=120)
+        _, final = containers(
+            command, installed, record["settings"], expected_files(installed, override)
+        )
+        for service in SERVICES:
+            if final[service]["Image"] != candidate_id:
+                raise UpgradeError("继续启动后的镜像身份不匹配。")
+            ensure_runtime_preserved(record["old_runtime"][service], final[service])
+        stage(installed, record, "complete")
+        print(
+            "已继续完成2.0迁移与升级；原配置及已有新数据保留，未降级或覆盖数据库。",
+            flush=True,
+        )
+    except (BootstrapError, OSError, ValueError, KeyError, TypeError):
+        stage(installed, record, "migration_blocked")
+        stop_migration(record["operation_id"], candidate_id)
+        stop(command)
+        raise UpgradeError(
+            "继续迁移未通过；服务保持冻结，请修复原因后用同包resume，禁止启动旧程序。"
         ) from None
 
 

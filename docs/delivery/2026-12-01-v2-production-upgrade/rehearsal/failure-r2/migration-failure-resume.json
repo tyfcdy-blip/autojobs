@@ -1,0 +1,9 @@
+{
+  "failed_phase": "migration_blocked",
+  "revision_before_resume": "0004_account_ownership",
+  "services_stopped": true,
+  "fault_consumed": true,
+  "recover_kept_frozen": true,
+  "original_backup_retained": true,
+  "resumed_phase": "complete"
+}

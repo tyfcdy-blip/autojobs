@@ -1,0 +1,15 @@
+{
+  "arguments": [
+    "docker",
+    "exec",
+    "autojobs-install-check-8e3320d7645b-runner",
+    "bash",
+    "/var/lib/docker/volumes/autojobs-install-check-8e3320d7645b-files/_data/upgrade-v2/upgrade.sh",
+    "apply",
+    "--installed-dir",
+    "/var/lib/docker/volumes/autojobs-install-check-8e3320d7645b-files/_data/release",
+    "--bundle-dir",
+    "/var/lib/docker/volumes/autojobs-install-check-8e3320d7645b-files/_data/upgrade-v2"
+  ],
+  "exit_code": 0
+}

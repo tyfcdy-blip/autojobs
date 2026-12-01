@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "prompts": 0,
+  "output": "[引导] 校验通过；导入包内运行镜像，不安装或升级系统 Python。\r\n[引导] 容器运行时与 Docker/Compose 检查通过，进入原安装器。\r\n安装状态：started\r\nNAME                                                     IMAGE                             COMMAND                  SERVICE            CREATED          STATUS          PORTS\r\nautojobs-install-check-79d00c68fc1d-autojobs-api-1       autojobs-server:20261123-shared   \"autojobs-server ser…\"   autojobs-api       36 seconds ago   Up 35 seconds   8000/tcp\r\nautojobs-install-check-79d00c68fc1d-autojobs-control-1   autojobs-server:20261123-shared   \"autojobs-server con…\"   autojobs-control   7 seconds ago    Up 6 seconds    8000/tcp\r\n\r\n"
+}

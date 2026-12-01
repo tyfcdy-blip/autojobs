@@ -116,6 +116,7 @@ class EventInput(ProtocolModel):
 
 
 class ChannelInput(ProtocolModel):
+    offline_delay_seconds: int | None = Field(default=None, ge=60, le=86400, strict=True)
     name: str = Field(min_length=1, max_length=80)
     webhook: str | None = Field(default=None, max_length=2048)
     secret: str | None = Field(default=None, max_length=256)

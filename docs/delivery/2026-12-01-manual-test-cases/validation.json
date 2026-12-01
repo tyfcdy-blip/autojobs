@@ -1,0 +1,16 @@
+{
+  "cases": 56,
+  "priority": {
+    "必测": 32,
+    "回归": 19,
+    "条件": 5
+  },
+  "csv_columns": 17,
+  "unique_sequential_ids": true,
+  "all_manual_results_unexecuted": true,
+  "markdown_csv_consistent": true,
+  "local_links_checked": 9,
+  "missing_links": [],
+  "independent_review": "AI只读复核，3项可执行性修正已核验采纳",
+  "credentials_embedded": false
+}

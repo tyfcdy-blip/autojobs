@@ -1,0 +1,39 @@
+{
+  "phase": "migration_blocked",
+  "has_frozen": true,
+  "has_guards": false,
+  "candidate_fault_consumed": true,
+  "heartbeat_fault_consumed": true,
+  "exceptions": [
+    {
+      "file": "upgrade_server.py",
+      "function": "restore_program",
+      "line": 306,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "main",
+      "line": 876,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "locks",
+      "line": 113,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "<module>",
+      "line": 886,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "<module>",
+      "line": 889,
+      "exception": "SystemExit"
+    }
+  ]
+}

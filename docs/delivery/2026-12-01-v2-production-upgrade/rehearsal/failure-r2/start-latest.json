@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "prompts": 0,
+  "output": "[引导] 校验通过；导入包内运行镜像，不安装或升级系统 Python。\r\n[引导] 容器运行时与 Docker/Compose 检查通过，进入原安装器。\r\n调度已启动：https://installer-fixture.invalid/autojobs/\r\n"
+}

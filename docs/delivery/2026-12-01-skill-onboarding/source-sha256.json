@@ -1,0 +1,21 @@
+{
+  "apps/agent/src/autojobs_agent/script_sdk.py": "8e13d24b4b88990ddf301287d7ea1cf7a629266cf0f0da4007735047359d00c6",
+  "docs/README.md": "6bad3c30a118ebb9fd6b54ed55de0d0fd7dffeaf152c9777f7908e5d3fd74e59",
+  "docs/runbooks/autojobs-skill-new-project.md": "0d2fda7d3a4722b97253dcb8457bd9018b790efb0e47ad268f505b3f3521a630",
+  "docs/runbooks/v2.0-local-acceptance.md": "0fc866cc60c8dd42a1b870eadc631689cbeb8624c40bcb647c7c8dbd8da0c131",
+  "docs/runbooks/v2.0-mcp.md": "0f69c9599fa28f071ae8b8c7b1ac15583d5533e1d98ee37c0ffac52b0352c154",
+  "scripts/build_mcp_bundle.py": "d541dfa6e01440a20a823ab389179b70e16537e705b5719bd32b26ea5ec5fd21",
+  "skills/autojobs-automation/agents/openai.yaml": "e368c22a3500e7b4e825eb2d5436367013cff509b738d15a12ace1d1dd84b243",
+  "skills/autojobs-automation/assets/task-template/autojobs.json": "1498779e46ff8d9025ced4251edb199eb512efa56243e0195da42f1fcf435b8f",
+  "skills/autojobs-automation/assets/task-template/main.py": "c2cb2e873f167f57c6a9ab74b3ac23d542e8c3af49f4611151500c38e5ae5d59",
+  "skills/autojobs-automation/assets/task-template/test_task.py": "73343da71b5f85918210490b00657d5e676f53c8db290444c9e81e10c77082ab",
+  "skills/autojobs-automation/references/connection.md": "acb4d110862507bb73fbc66af6c73e26ebfcdc23728d2f62eb2a03f676227f8e",
+  "skills/autojobs-automation/references/deployment.md": "5cc6b5f97b6acfd0753a90e10aa2f05071c87ae88dc53e18db6b969abd4b9e8c",
+  "skills/autojobs-automation/references/new-project.md": "8533fae1a3188222ef889b4a363ecbfcb6557ca0d7594ed956ed2027ac0d29a1",
+  "skills/autojobs-automation/references/scripts.md": "e75c914c12dacdc16f41d0716143a7b2b797146fa86e51fb70de490c6f60fabd",
+  "skills/autojobs-automation/scripts/build_task.py": "95f8937d1bf15b24b2bd620010bb174825ece96b9e4ba0b59262a2a4ec99fa83",
+  "skills/autojobs-automation/scripts/init_task.py": "510bb39761ee8128a7c66489ad2f74d8c0568388555d0d13116f85e14bf1794b",
+  "skills/autojobs-automation/scripts/upload_task.py": "2cf7c582c0a50134c033bad8e053d5afb0293fbcc260622571d5a0ab23182c28",
+  "skills/autojobs-automation/SKILL.md": "8f9fd738410e12d86b5127b5d61a53c932577439bd23a9916f092188548f0c7c",
+  "tests/integration/test_mcp_bundle.py": "2fbc287ebbd3a657ca91b9c04de5f19d40ca21e5fd0bd2e3c9026f54f1d58d01"
+}

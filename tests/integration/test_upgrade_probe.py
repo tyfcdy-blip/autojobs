@@ -358,3 +358,70 @@ def test_snapshot_sets_read_only_and_repeatable_read_before_queries(
     assert result["ok"] is True and result["active_runs"] == 0
     assert isolation == ["REPEATABLE READ"] and closed == [True]
     assert "synthetic-secret" not in json.dumps(result)
+
+
+def test_legacy_projection_preserves_unknown_columns_and_schema() -> None:
+    seen: list[str] = []
+
+    class Connection:
+        def execute(self, statement, parameters=None):
+            sql = str(statement)
+            if "format_type(atttypid" in sql:
+                return [("id", "text", True), ("local_extra", "jsonb", False),
+                        ("role", "character varying(16)", True), ("is_active", "boolean", True)]
+            if "pg_index" in sql:
+                return SimpleNamespace(scalars=lambda: ["id"])
+            seen.append(sql)
+            return contextlib.nullcontext(iter([('{"id":"a","local_extra":{"keep":true}}',)]))
+
+    result = probe.table_snapshot(Connection(), "public", "users", 1, exclude=("role", "is_active"))
+    assert 'SELECT "id","local_extra" FROM ONLY "public"."users"' in seen[0]
+    assert result["schema_sha256"] == probe.secret_digest({
+        "columns": [["id", "text", True], ["local_extra", "jsonb", False]],
+        "primary_key": ["id"],
+    })
+
+
+def test_migration_snapshot_only_removes_known_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    full = {
+        "revision": ["0004_account_ownership"],
+        "tables": {"users": {"sha256": "new-users"}, "tasks": {"sha256": "new-tasks"},
+                   "mcp_tokens": {"count": 0}, "alembic_version": {"schema_sha256": "same"},
+                   "unknown_extension": {"sha256": "untouched"}},
+        "sequences": {"runs_order_number_seq": "unchanged"},
+        "settings_sha256": "preserved", "environment_sha256": "preserved",
+    }
+    def projected(connection, schema, table, oid, *, exclude=()):
+        assert schema == "public"
+        assert exclude == (("role", "is_active") if table == "users" else ("created_by",))
+        return {"sha256": "old-" + table}
+
+    monkeypatch.setattr(probe, "table_snapshot", projected)
+    legacy = probe.legacy_snapshot(None, full, [(1, "users", "r"), (2, "tasks", "r")])
+    assert legacy["revision"] == ["0002_platform"]
+    assert legacy["tables"]["users"] == {"sha256": "old-users"}
+    assert legacy["tables"]["tasks"] == {"sha256": "old-tasks"}
+    assert legacy["tables"]["unknown_extension"] == full["tables"]["unknown_extension"]
+    assert legacy["sequences"] == full["sequences"]
+    assert "mcp_tokens" not in legacy["tables"] and "mcp_tokens" in full["tables"]
+    assert full["tables"]["users"] == {"sha256": "new-users"}
+    assert legacy["tables"]["alembic_version"] == {
+        "schema_sha256": "same",
+        **probe.fingerprint_rows(iter([('{"version_num":"0002_platform"}',)])),
+    }
+
+
+@pytest.mark.parametrize("tokens,changed,expected", [(False, False, True), (True, False, False),
+                                                    (False, True, False)])
+def test_migration_initial_blocks_any_added_data(tokens: bool, changed: bool, expected: bool) -> None:
+    class Connection:
+        def execute(self, statement):
+            sql = str(statement)
+            if "mcp_tokens" in sql:
+                return SimpleNamespace(scalar_one=lambda: tokens)
+            assert "IS DISTINCT FROM" in sql and "count(DISTINCT event.actor_id) = 1" in sql
+            assert "role <> 'admin' OR NOT is_active" in sql
+            return SimpleNamespace(scalar_one=lambda: changed)
+
+    assert probe.migration_initial(Connection(), ["0004_account_ownership"]) is expected
+    assert probe.migration_initial(Connection(), ["0003_mcp_tokens"]) is (not tokens)

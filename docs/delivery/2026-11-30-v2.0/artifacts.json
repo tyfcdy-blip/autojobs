@@ -1,0 +1,7 @@
+{
+  "skill_zip": "data\\tmp\\v2-skill-release-02\\AutoJobs-MCP-Skill-2.0.0.zip",
+  "sha256": "9febd5944bfc78806a2c8b940b79d7908bccfa11e1343151c0108f1c73e1f571",
+  "size_bytes": 17224,
+  "server_image": "autojobs-server:2.0.0-local-mcp",
+  "production_deployed": false
+}

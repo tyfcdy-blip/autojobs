@@ -1,4 +1,4 @@
-"""在旧/新应用镜像中运行的只读升级探针；只输出摘要，不输出配置或业务原文。"""
+"""默认只读的升级探针；仅显式--migrate在身份校验后执行迁移，输出仅含摘要。"""
 
 from __future__ import annotations
 
@@ -67,7 +67,12 @@ def fingerprint_rows(rows: Iterable[Any]) -> dict[str, Any]:
 
 
 def table_snapshot(
-    connection: Any, schema: str, table: str, oid: int
+    connection: Any,
+    schema: str,
+    table: str,
+    oid: int,
+    *,
+    exclude: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     from sqlalchemy import text
 
@@ -82,6 +87,9 @@ def table_snapshot(
             {"oid": oid},
         )
     ]
+    columns = [column for column in columns if column[0] not in exclude]
+    if not columns:
+        raise ProbeError("EMPTY_TABLE_PROJECTION")
     primary = list(
         connection.execute(
             text("""
@@ -100,9 +108,13 @@ def table_snapshot(
         else 'row_to_json(t)::text COLLATE "C"'
     )
     # ONLY避免把继承/分区子表记录重复计入父表；各实际表仍单独枚举。
-    statement = text(
-        f"SELECT row_to_json(t)::text FROM ONLY {qualified} AS t ORDER BY {order}"
-    )
+    if exclude:
+        # 仅剔除已知迁移新增列；未知的现场扩展列仍逐字参与比较。
+        projection = ",".join(quote_identifier(column[0]) for column in columns)
+        source = f"(SELECT {projection} FROM ONLY {qualified})"
+    else:
+        source = f"ONLY {qualified}"
+    statement = text(f"SELECT row_to_json(t)::text FROM {source} AS t ORDER BY {order}")
     # 单个任务包可达20MiB，bytea转JSON约翻倍；一次只拉取一行，避免批量预取撑满内存。
     with connection.execute(statement.execution_options(yield_per=1)) as rows:
         result = fingerprint_rows(rows)
@@ -218,6 +230,62 @@ def validate_records(connection: Any, settings: Any) -> dict[str, int]:
     return counts
 
 
+def migration_initial(connection: Any, revisions: list[str]) -> bool:
+    """确认新增数据仍为迁移初始态，不能把新增令牌或人工归属修改忽略掉。"""
+    from sqlalchemy import text
+
+    if connection.execute(
+        text("SELECT EXISTS(SELECT 1 FROM public.mcp_tokens)")
+    ).scalar_one():
+        return False
+    if revisions == ["0003_mcp_tokens"]:
+        return True
+    if revisions != ["0004_account_ownership"]:
+        raise ProbeError("UNSUPPORTED_MIGRATION_REVISION")
+    invalid = connection.execute(
+        text("""
+        WITH evidence AS (
+            SELECT task.id, min(event.actor_id) AS actor_id
+            FROM public.tasks AS task JOIN public.audit_events AS event
+              ON event.target_id = task.id AND event.action = 'task_saved'
+             AND event.occurred_at = task.created_at
+            JOIN public.users AS account ON account.id = event.actor_id
+            GROUP BY task.id HAVING count(DISTINCT event.actor_id) = 1
+        )
+        SELECT EXISTS(SELECT 1 FROM public.users WHERE role <> 'admin' OR NOT is_active)
+          OR EXISTS(
+            SELECT 1 FROM public.tasks AS task LEFT JOIN evidence ON task.id=evidence.id
+            WHERE task.created_by IS DISTINCT FROM evidence.actor_id
+          )
+    """)
+    ).scalar_one()
+    return not invalid
+
+
+def legacy_snapshot(
+    connection: Any, result: dict[str, Any], relations: list[Any]
+) -> dict[str, Any]:
+    """构造 0002 的全量旧字段视图；原始完整快照仍保留用于开放后的变化检测。"""
+    tables = dict(result["tables"])
+    if "mcp_tokens" not in tables or "alembic_version" not in tables:
+        raise ProbeError("MIGRATION_TABLE_MISSING")
+    del tables["mcp_tokens"]
+    if result["revision"] == ["0004_account_ownership"]:
+        projections = {"users": ("role", "is_active"), "tasks": ("created_by",)}
+        for oid, name, kind in relations:
+            if kind != "S" and name in projections:
+                tables[name] = table_snapshot(
+                    connection, "public", name, oid, exclude=projections[name]
+                )
+    # alembic_version 只允许受支持的单一版本，转换其行内容，不忽略表结构变更。
+    revision_table = dict(tables["alembic_version"])
+    revision_table.update(
+        fingerprint_rows(iter([('{"version_num":"0002_platform"}',)]))
+    )
+    tables["alembic_version"] = revision_table
+    return {**result, "revision": ["0002_platform"], "tables": tables}
+
+
 def snapshot(*, validate: bool = False) -> dict[str, Any]:
     from autojobs.persistence.database import Database
     from autojobs.services.runs import TERMINAL
@@ -288,6 +356,11 @@ def snapshot(*, validate: bool = False) -> dict[str, Any]:
                 "settings_sha256": secret_digest(settings.model_dump()),
                 "environment_sha256": environment_digest(),
             }
+            if revisions in (["0003_mcp_tokens"], ["0004_account_ownership"]):
+                result["legacy_snapshot"] = legacy_snapshot(
+                    connection, result, relations
+                )
+                result["migration_initial"] = migration_initial(connection, revisions)
             if validate:
                 result["validation"] = validate_records(connection, settings)
             return result
@@ -295,13 +368,77 @@ def snapshot(*, validate: bool = False) -> dict[str, Any]:
         database.close()
 
 
+def guarded_migrate(expected: dict[str, Any]) -> dict[str, Any]:
+    """同一设置、数据库连接及事务内先确认目标，再执行固定迁移链。"""
+    from alembic import command
+    from alembic.script import ScriptDirectory
+    from autojobs.migration import migration_config
+    from autojobs.persistence.database import Database
+    from autojobs.settings import Settings
+    from sqlalchemy import text
+
+    if not isinstance(expected, dict) or set(expected) != {
+        "identity",
+        "settings_sha256",
+        "environment_sha256",
+    }:
+        raise ProbeError("MIGRATION_EXPECTATION_INVALID")
+    settings = Settings()
+    if (
+        settings.database_schema != "public"
+        or secret_digest(settings.model_dump()) != expected["settings_sha256"]
+        or environment_digest() != expected["environment_sha256"]
+    ):
+        raise ProbeError("MIGRATION_SETTINGS_CHANGED")
+    configuration = migration_config(settings)
+    target = "0004_account_ownership"
+    if ScriptDirectory.from_config(configuration).get_heads() != [target]:
+        raise ProbeError("MIGRATION_TARGET_MISMATCH")
+    database = Database(settings)
+    try:
+        with database.engine.begin() as connection:
+            actual = connection.execute(
+                text("""
+                SELECT current_database(), current_user,
+                       shobj_description(oid, 'pg_database')
+                FROM pg_catalog.pg_database WHERE datname=current_database()
+            """)
+            ).one()
+            if {
+                "database": actual[0],
+                "user": actual[1],
+                "comment": actual[2],
+                "schema": settings.database_schema,
+            } != expected["identity"]:
+                raise ProbeError("MIGRATION_IDENTITY_MISMATCH")
+            revisions = list(
+                connection.execute(
+                    text(
+                        "SELECT version_num FROM public.alembic_version ORDER BY version_num"
+                    )
+                ).scalars()
+            )
+            if revisions not in (["0002_platform"], ["0003_mcp_tokens"], [target]):
+                raise ProbeError("MIGRATION_SOURCE_MISMATCH")
+            configuration.attributes["connection"] = connection
+            command.upgrade(configuration, target)
+    finally:
+        database.close()
+    return {"ok": True, "revision": [target]}
+
+
 def main(arguments: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if arguments is None else arguments
-    if arguments not in ([], ["--validate"]):
+    migrating = len(arguments) == 2 and arguments[0] == "--migrate"
+    if arguments not in ([], ["--validate"]) and not migrating:
         print(json.dumps({"ok": False, "error": {"code": "INVALID_ARGUMENTS"}}))
         return 1
     try:
-        record = snapshot(validate=arguments == ["--validate"])
+        record = (
+            guarded_migrate(json.loads(arguments[1]))
+            if migrating
+            else snapshot(validate=arguments == ["--validate"])
+        )
     except ProbeError as error:
         print(json.dumps({"ok": False, "error": {"code": str(error)}}))
         return 1

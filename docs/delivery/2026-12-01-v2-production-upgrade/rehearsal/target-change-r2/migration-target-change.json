@@ -1,0 +1,12 @@
+{
+  "exit_code": 1,
+  "injected": true,
+  "environment_restored": true,
+  "context_guard_refused": true,
+  "blocked_phase": "migration_blocked",
+  "source_revision": "0002_platform",
+  "wrong_target_public_tables_and_sequences": 0,
+  "services_stopped": true,
+  "resumed_phase": "complete",
+  "original_backup_retained": true
+}

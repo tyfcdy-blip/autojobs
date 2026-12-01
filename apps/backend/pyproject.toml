@@ -4,10 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "autojobs-server"
-version = "1.1.0"
+version = "2.0.1"
 description = "autojobs 中台认证与设备监控"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+  "autojobs-mcp==2.0.1",
   "autojobs-protocol==0.2.0", "fastapi>=0.115,<1", "uvicorn>=0.34,<1",
   "sqlalchemy>=2.0.36,<2.1", "alembic>=1.14,<2", "psycopg[binary]>=3.2,<4",
   "argon2-cffi>=23.1,<26", "pydantic-settings>=2.7,<3",
@@ -21,6 +22,7 @@ dev = ["pytest>=8.3,<10", "httpx>=0.28,<1", "ruff>=0.9,<1", "mypy>=1.14,<2"]
 autojobs-server = "autojobs.cli:main"
 
 [tool.uv.sources]
+autojobs-mcp = { path = "../mcp", editable = true }
 autojobs-protocol = { path = "../../packages/protocol", editable = true }
 
 [tool.hatch.build.targets.wheel]

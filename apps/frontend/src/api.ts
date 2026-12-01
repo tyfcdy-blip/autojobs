@@ -4,6 +4,8 @@ import type { ChannelInput } from './platformContracts';
 import type { ScheduleFilter, TaskInput } from './taskForm';
 import type { Parameter } from './parameters';
 import { validateBasePath } from './basePath';
+import { parseMcpToken, parseCreatedMcpToken, type McpTokenInput } from './mcpContracts';
+import { parseAccount, type AccountInput, type AccountUpdate } from './accountContracts';
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
@@ -29,11 +31,17 @@ export function createApi(onUnauthorized: () => void) {
       if (response.status === 401 && !options.login) { csrfToken = null; onUnauthorized(); }
       const messages: Record<number, string> = {
         401: options.login ? '账号或密码不正确，请重试。' : '登录已失效，请重新登录。',
-        403: '请求未通过安全校验，请重新登录后重试。', 404: '记录不存在或已无法访问。',
+        403: '当前账号或令牌没有此操作权限，或请求未通过安全校验。', 404: '记录不存在或已无法访问。',
         409: '当前状态已变化，或尚未上传脚本版本。请刷新后检查再操作。', 413: '文件过大，请将上传包控制在 20 MiB 以内。',
         422: '填写内容不符合要求，请检查后重试。', 429: '尝试次数过多，请稍后再试。',
       };
       const knownErrors: Record<string, string> = {
+        ACCOUNT_EXISTS: '账号已存在，请更换账号名称。',
+        INVALID_ACCOUNT: '账号或密码格式无效，请检查填写内容。',
+        LAST_ADMIN_REQUIRED: '至少需要保留一个已启用的平台管理员。',
+        SELF_ACCOUNT_CHANGE_FORBIDDEN: '不能停用自己或修改自己的角色。',
+        PLATFORM_ACCESS_REQUIRED: '此操作仅限平台管理员。',
+        MCP_SCOPE_DENIED: '当前令牌没有此操作权限。',
         INVALID_SCHEDULE: '定时设置无效，请检查五段 Cron 表达式、日期和模式。',
         TASK_HAS_ACTIVE_RUNS: '此任务仍有排队、执行中或待核实的轮次，请先处理完成再删除。',
         VERSION_REQUIRED: '请先上传脚本版本，再运行或开启定时。',
@@ -55,6 +63,10 @@ export function createApi(onUnauthorized: () => void) {
     catch { throw new ApiError(502, '中台返回的数据格式异常，请稍后重试。'); }
   }
   return {
+    accounts: (page: number, signal: AbortSignal) => request(`/accounts?page=${page}&page_size=20`, parsePage(parseAccount), { signal }),
+    createAccount: (body: AccountInput, signal: AbortSignal) => request('/accounts', parseAccount, { signal, body }),
+    updateAccount: (id: string, body: AccountUpdate, signal: AbortSignal) => request(`/accounts/${encodeURIComponent(id)}`, parseAccount, { signal, body, method: 'PUT' }),
+    resetAccountPassword: (id: string, password: string, signal: AbortSignal) => request(`/accounts/${encodeURIComponent(id)}/reset-password`, () => undefined, { signal, body: { password } }),
     clearSession() { csrfToken = null; },
     async session(signal: AbortSignal) {
       const session = await request('/auth/session', parseSession, { signal });
@@ -92,8 +104,12 @@ export function createApi(onUnauthorized: () => void) {
     taskOverview: (signal: AbortSignal) => request('/task-overview', parseTaskOverview, { signal }),
     channels: (signal: AbortSignal) => request('/notifications/channels', parseChannels, { signal }),
     saveChannel: (id: string | null, body: ChannelInput, signal: AbortSignal) => request(id ? `/notifications/channels/${encodeURIComponent(id)}` : '/notifications/channels', parseChannel, { signal, body, method: id ? 'PUT' : 'POST' }),
+    deleteChannel: (id: string, signal: AbortSignal) => request(`/notifications/channels/${encodeURIComponent(id)}`, () => undefined, { signal, method: 'DELETE' }),
     testChannel: (id: string, signal: AbortSignal) => request(`/notifications/channels/${encodeURIComponent(id)}/test`, parseTestDelivery, { signal, body: {} }),
     notifications: (page: number, signal: AbortSignal) => request(`/notifications?page=${page}&page_size=20`, parsePage(parseNotification), { signal }),
+    mcpTokens: (page: number, signal: AbortSignal) => request(`/mcp-tokens?page=${page}&page_size=20`, parsePage(parseMcpToken), { signal }),
+    createMcpToken: (body: McpTokenInput, signal: AbortSignal) => request('/mcp-tokens', parseCreatedMcpToken, { signal, body }),
+    revokeMcpToken: (id: string, signal: AbortSignal) => request(`/mcp-tokens/${encodeURIComponent(id)}/revoke`, parseMcpToken, { signal, body: {} }),
   };
 }
 export type Api = ReturnType<typeof createApi>;

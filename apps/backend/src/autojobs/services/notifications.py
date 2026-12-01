@@ -12,13 +12,14 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import select
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from autojobs.api.operation_models import ChannelInput
 from autojobs.errors import ServiceError
-from autojobs.persistence.models import User, new_id
+from autojobs.persistence.models import Device, User, new_id
 from autojobs.persistence.operations import Notification, NotificationChannel, Run
+from autojobs.services.access import Actor, require_platform
 from autojobs.services.auth import audit
 from autojobs.settings import Settings
 
@@ -34,7 +35,7 @@ def cipher(settings: Settings) -> Fernet:
         ) from None
 
 
-def decode(channel: NotificationChannel, settings: Settings) -> dict[str, str]:
+def decode(channel: NotificationChannel, settings: Settings) -> dict[str, Any]:
     try:
         return json.loads(cipher(settings).decrypt(channel.encrypted.encode()))
     except (InvalidToken, ValueError):
@@ -65,7 +66,20 @@ def validate_webhook(value: str) -> None:
         raise ServiceError(422, "INVALID_WEBHOOK", "需要有效的钉钉自定义机器人 HTTPS Webhook。")
 
 
-def channel_view(channel: NotificationChannel) -> dict[str, Any]:
+def notification_lock(db: Session, *, exclusive: bool = False) -> None:
+    # 入队与发送共享锁可并行；删除/修改使用独占锁，防止外键竞争及删除后继续投递。
+    function = "pg_advisory_xact_lock" if exclusive else "pg_advisory_xact_lock_shared"
+    db.execute(text("SELECT " + function + "(204911, 201)"))
+
+
+def offline_delay(channel: NotificationChannel, settings: Settings) -> int:
+    value = decode(channel, settings).get("offline_delay_seconds", 300)
+    if type(value) is not int or not 60 <= value <= 86400:
+        raise ServiceError(503, "CHANNEL_POLICY_INVALID", "离线提醒配置无效，请重新保存机器人。")
+    return value
+
+
+def channel_view(channel: NotificationChannel, settings: Settings) -> dict[str, Any]:
     return {
         "id": channel.id,
         "name": channel.name,
@@ -73,6 +87,7 @@ def channel_view(channel: NotificationChannel) -> dict[str, Any]:
         "webhook_configured": True,
         "secret_configured": channel.secret_configured,
         "created_at": channel.created_at,
+        "offline_delay_seconds": offline_delay(channel, settings),
     }
 
 
@@ -87,10 +102,12 @@ def save_channel(
     db: Session,
     body: ChannelInput,
     settings: Settings,
-    user: User,
+    user: User | Actor,
     now: datetime,
     channel_id: str | None = None,
 ) -> NotificationChannel:
+    require_platform(user)
+    notification_lock(db, exclusive=True)
     encryption = cipher(settings)
     channel = get_channel(db, channel_id) if channel_id else NotificationChannel(created_at=now)
     previous = decode(channel, settings) if channel_id else {}
@@ -100,13 +117,29 @@ def save_channel(
     channel.name, channel.enabled = body.name, body.enabled
     channel.secret_configured = bool(secret)
     channel.encrypted = encryption.encrypt(
-        json.dumps({"webhook": webhook, "secret": secret}).encode()
+        json.dumps({**previous, "webhook": webhook, "secret": secret,
+                    "offline_delay_seconds": body.offline_delay_seconds if body.offline_delay_seconds is not None
+                    else previous.get("offline_delay_seconds", 300)}).encode()
     ).decode()
     db.add(channel)
     db.flush()
     audit(db, now, "robot_saved", user.id, channel.id)
     db.commit()
     return channel
+
+
+def delete_channel(db: Session, channel_id: str, user: User | Actor, now: datetime) -> None:
+    require_platform(user)
+    notification_lock(db, exclusive=True)
+    channel = get_channel(db, channel_id)
+    # 先终止待发送并解除全部历史外键，再移除包含密文的渠道；历史回执仍可追溯。
+    db.execute(update(Notification).where(
+        Notification.channel_id == channel_id, Notification.state.in_(("pending", "sending")),
+    ).values(state="suppressed", last_error="机器人已删除，未发送通知已停止投递。"))
+    db.execute(update(Notification).where(Notification.channel_id == channel_id).values(channel_id=None))
+    db.delete(channel)
+    audit(db, now, "robot_deleted", user.id, channel_id)
+    db.commit()
 
 
 def redact(value: Any) -> Any:
@@ -129,6 +162,7 @@ def redact(value: Any) -> Any:
 def enqueue_notification(
     db: Session, event_key: str, kind: str, message: str, now: datetime, run_id: str | None = None
 ) -> None:
+    notification_lock(db)
     channels = db.scalars(
         select(NotificationChannel).where(NotificationChannel.enabled.is_(True))
     ).all()
@@ -151,7 +185,7 @@ def enqueue_notification(
         )
 
 
-def notify_run(db: Session, run: Run, now: datetime) -> None:
+def notify_run(db: Session, run: Run, now: datetime, *, offline_seen: datetime | None = None) -> None:
     if (
         run.operation == "check"
         or run.state in ("cancelled", "stopped")
@@ -177,10 +211,13 @@ def notify_run(db: Session, run: Run, now: datetime) -> None:
         result=redact(run.result),
         error_code=run.error_code,
     )
-    enqueue_notification(db, f"run:{run.id}:{run.state}", run.state, text, now, run.id)
+    key = (f"offline-run:{run.device_id}:{offline_seen.isoformat()}" if offline_seen is not None
+           else f"run:{run.id}:{run.state}")
+    enqueue_notification(db, key, run.state, text, now, run.id)
 
 
 def test_channel(db: Session, channel_id: str, now: datetime) -> Notification:
+    notification_lock(db)
     channel = get_channel(db, channel_id)
     if not channel.enabled:
         raise ServiceError(409, "CHANNEL_DISABLED", "请先启用机器人再测试。")
@@ -221,9 +258,37 @@ def delivery_view(notice: Notification) -> dict[str, Any]:
     return result
 
 
+def check_offline_notice(
+    db: Session, notice: Notification, channel: NotificationChannel, settings: Settings, now: datetime,
+) -> bool:
+    try:
+        prefix, device_id, timestamp = notice.event_key.rsplit(":", 1)[0].split(":", 2)
+        seen = datetime.fromisoformat(timestamp)
+        if prefix not in ("offline", "offline-run") or seen.tzinfo is None:
+            raise ValueError
+    except ValueError:
+        notice.state, notice.last_error = "suppressed", "离线事件无法核验，已停止投递。"
+        return False
+    if prefix == "offline-run":
+        run = db.get(Run, notice.run_id) if notice.run_id else None
+        if run is None or run.state != "reconciling":
+            notice.state, notice.last_error = "suppressed", "执行状态已更新，该待核实提醒已失效。"
+            return False
+    device = db.get(Device, device_id)
+    if device is None or device.revoked_at or device.last_seen_at != seen:
+        notice.state, notice.last_error = "suppressed", "电脑已恢复连接或该离线事件已失效。"
+        return False
+    deadline = seen + timedelta(seconds=max(offline_delay(channel, settings), settings.offline_after_seconds))
+    if now < deadline:
+        notice.next_attempt_at = deadline
+        return False
+    return True
+
+
 def send_one(
     db: Session, settings: Settings, now: datetime, transport: httpx.BaseTransport | None = None
 ) -> bool:
+    notification_lock(db)
     notice = db.scalar(
         select(Notification)
         .where(Notification.state.in_(("pending", "sending")), Notification.next_attempt_at <= now)
@@ -240,13 +305,19 @@ def send_one(
         notice.last_error = "环境检查通知已按静默规则停止投递。"
         db.commit()
         return True
-    notice.attempts += 1
+    attempted = False
     try:
         channel = get_channel(db, notice.channel_id or "")
         if not channel.enabled:
             notice.state, notice.last_error = "failed", "机器人已禁用。"
             db.commit()
             return True
+        if notice.kind == "device_offline" or notice.event_key.startswith("offline-run:"):
+            if not check_offline_notice(db, notice, channel, settings, now):
+                db.commit()
+                return True
+        notice.attempts += 1
+        attempted = True
         credentials = decode(channel, settings)
         parameters: dict[str, str] = {}
         if credentials["secret"]:
@@ -291,6 +362,8 @@ def send_one(
             raise ValueError("delivery rejected")
         notice.state, notice.sent_at, notice.last_error = "sent", now, None
     except (httpx.HTTPError, ValueError, ServiceError):
+        if not attempted:
+            notice.attempts += 1
         notice.state = "failed" if notice.attempts >= 3 else "pending"
         notice.last_error = "钉钉发送失败，请检查网络、机器人安全设置和凭据。"
         notice.next_attempt_at = now + timedelta(seconds=15 * notice.attempts)

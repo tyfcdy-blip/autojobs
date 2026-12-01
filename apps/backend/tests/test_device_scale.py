@@ -1,6 +1,7 @@
 """本机规模边界：真实 PostgreSQL 聚合和分页，不把耗时作为生产容量承诺。"""
 
 import json
+import re
 import uuid
 from datetime import datetime, timedelta
 from time import perf_counter
@@ -89,6 +90,42 @@ def measured_get(
     }
 
 
+def business_queries(measurement: dict[str, Any]) -> list[tuple[str, int]]:
+    """分别约束两条必要鉴权与设备查询，不把安全重验变成总预算放宽。"""
+    authentication: list[tuple[str, int]] = []
+    business: list[tuple[str, int]] = []
+    for statement, row_count in zip(measurement["statements"], measurement["rows"], strict=True):
+        sql = " ".join(statement.lower().split())
+        if re.search(r"\bfrom users join login_sessions\b", sql):
+            assert "for share of users" in sql
+            assert "users.is_active is true" in sql
+            assert "login_sessions.revoked_at is null" in sql
+            authentication.append(("user_lock", row_count))
+        elif re.search(r"\bfrom login_sessions\b", sql):
+            assert "login_sessions.user_id =" in sql
+            assert "login_sessions.revoked_at is null" in sql
+            assert "login_sessions.expires_at >" in sql
+            authentication.append(("session_recheck", row_count))
+        else:
+            assert re.search(r"\bfrom devices\b", sql), "出现未归类的额外数据库查询"
+            business.append((sql, row_count))
+    assert authentication == [("user_lock", 1), ("session_recheck", 1)]
+    # 会话必须在用户行锁取得之后重新读取；业务查询只能在完整鉴权之后执行。
+    assert "for share of users" in measurement["statements"][0].lower()
+    assert re.search(r"\bfrom login_sessions\b", measurement["statements"][1].lower())
+    assert measurement["queries"] == 2 + len(business)
+    return business
+
+
+def assert_device_page_queries(measurement: dict[str, Any], rows: int) -> None:
+    queries = business_queries(measurement)
+    assert len(queries) == 2
+    count_query, page_query = queries
+    assert "count(devices.id)" in count_query[0] and count_query[1] == 1
+    assert page_query[1] == rows
+    assert "limit" in page_query[0] and "offset" in page_query[0]
+
+
 def check_snapshot(
     client: TestClient, app: FastAPI, expected_order: list[tuple[datetime, str]], total_seeded: int
 ) -> dict[str, Any]:
@@ -100,13 +137,16 @@ def check_snapshot(
         "devices_busy": total_seeded * 2 // 10,
         "devices_needs_attention": total_seeded * 4 // 10,
     }
-    # 一条认证查询加一条数据库聚合，聚合只返回一行，不加载全部设备到Python。
-    assert overview_measurement["queries"] == 2
-    assert overview_measurement["rows"] == [1, 1]
+    # 两条鉴权固定校验，业务仍仅一条聚合且只返回一行，不加载全部设备到Python。
+    overview_queries = business_queries(overview_measurement)
+    assert len(overview_queries) == 1
+    assert "count(devices.id)" in overview_queries[0][0] and overview_queries[0][1] == 1
     expected_ids = [device_id for _, device_id in sorted(expected_order)]
     measurements: dict[str, Any] = {
         "seeded": total_seeded,
         "overview_queries": overview_measurement["queries"],
+        "overview_auth_queries": 2,
+        "overview_business_queries": len(overview_queries),
         "overview_ms": overview_measurement["milliseconds"],
     }
     for page_size in (20, 100):
@@ -123,11 +163,8 @@ def check_snapshot(
             assert body["page"] == page and body["page_size"] == page_size
             assert len(body["items"]) <= page_size
             assert not any("token_hash" in entry for entry in body["items"])
-            # 固定认证、count、分页三条查询；数据库返回的设备行也受页大小限制。
-            assert measurement["queries"] == 3
-            assert measurement["rows"] == [1, 1, len(page_ids)]
-            assert "LIMIT" in measurement["statements"][-1]
-            assert "OFFSET" in measurement["statements"][-1]
+            # 业务仍固定count与分页两条，独立检查鉴权结构和分页返回行数。
+            assert_device_page_queries(measurement, len(page_ids))
             observed_ids.extend(page_ids)
             elapsed_pages.append(measurement["milliseconds"])
         assert observed_ids == expected_ids
@@ -136,10 +173,12 @@ def check_snapshot(
             client, app, f"/api/devices?page=1&page_size={page_size}"
         )
         assert [entry["id"] for entry in repeated["items"]] == expected_ids[:page_size]
-        assert repeat_measurement["queries"] == 3
+        assert_device_page_queries(repeat_measurement, len(expected_ids[:page_size]))
         elapsed_pages.append(repeat_measurement["milliseconds"])
         measurements[f"page_{page_size}"] = {
-            "queries_each": 3,
+            "queries_each": repeat_measurement["queries"],
+            "auth_queries_each": 2,
+            "business_queries_each": 2,
             "requests": len(elapsed_pages),
             "first_ms": elapsed_pages[0],
             "max_ms": max(elapsed_pages),

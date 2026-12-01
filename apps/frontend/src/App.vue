@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ApiError, createApi, errorMessage } from './api';
 import type { Session } from './contracts';
 import LoginPage from './components/LoginPage.vue';
@@ -8,11 +8,15 @@ import TaskOverview from './components/TaskOverview.vue';
 import TasksPage from './components/TasksPage.vue';
 import RunsPage from './components/RunsPage.vue';
 import NotificationsPage from './components/NotificationsPage.vue';
+import McpAccessPage from './components/McpAccessPage.vue';
+import AccountsPage from './components/AccountsPage.vue';
+import { accountRoleLabels } from './accountContracts';
 import type { ScheduleFilter } from './taskForm';
 import './platform.css';
 
 const user = ref<Session['user'] | null>(null), checking = ref(true), sessionError = ref(''), notice = ref(''), logoutPending = ref(false), logoutError = ref('');
-const sections = { overview: '总览', tasks: '任务管理', devices: '执行电脑', runs: '运行记录', environments: '环境管理', notifications: '通知中心' };
+const sections = { overview: '总览', tasks: '任务管理', devices: '执行电脑', runs: '运行记录', environments: '环境管理', notifications: '通知中心', mcp: 'MCP 接入', accounts: '账号管理' };
+const navigation = computed(() => Object.entries(sections).filter(([key]) => key !== 'accounts' || user.value?.role === 'admin') as [keyof typeof sections, string][]);
 const section = ref<keyof typeof sections>('overview');
 const initialSchedule = ref<ScheduleFilter>('all');
 function openSchedules() { initialSchedule.value = 'enabled'; section.value = 'tasks'; }
@@ -42,16 +46,18 @@ onBeforeUnmount(() => { sessionController?.abort(); logoutController?.abort(); a
   <LoginPage v-else-if="!user" :api="api" :notice="notice" @authenticated="authenticated" />
   <div v-else class="app-shell">
     <aside class="sidebar"><div class="brand"><strong class="wordmark">autojobs</strong><span>自动化控制中台</span></div>
-      <nav class="main-nav" aria-label="主导航"><button v-for="(label, key, index) in sections" :key="key" :class="{ active: section === key }" :aria-current="section === key ? 'page' : undefined" @click="navigate(key)"><span class="nav-symbol" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>{{ label }}</button></nav>
+      <nav class="main-nav" aria-label="主导航"><button v-for="([key, label], index) in navigation" :key="key" :class="{ active: section === key }" :aria-current="section === key ? 'page' : undefined" @click="navigate(key)"><span class="nav-symbol" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>{{ label }}</button></nav>
       <div class="sidebar-footer"><span class="status-dot"></span>中台管理工作区</div>
     </aside>
-    <div class="workspace"><header class="topbar"><div class="breadcrumb">中台 <span aria-hidden="true">/</span> <strong>{{ sections[section] }}</strong></div><div class="account"><span>{{ user.username }} <span class="role-label">管理员</span></span><button class="quiet" :disabled="logoutPending" @click="logout">{{ logoutPending ? '正在退出…' : '退出登录' }}</button></div></header>
+    <div class="workspace"><header class="topbar"><div class="breadcrumb">中台 <span aria-hidden="true">/</span> <strong>{{ sections[section] }}</strong></div><div class="account"><span>{{ user.username }} <span class="role-label">{{ accountRoleLabels[user.role] }}</span></span><button class="quiet" :disabled="logoutPending" @click="logout">{{ logoutPending ? '正在退出…' : '退出登录' }}</button></div></header>
       <main class="main-content"><p v-if="logoutError" role="alert" class="alert danger">退出失败：{{ logoutError }} 当前登录仍保留，请重试。</p>
         <TaskOverview v-if="section === 'overview'" :api="api" @schedules="openSchedules" />
-        <DeviceDashboard v-if="section === 'overview' || section === 'devices'" :key="section" :api="api" :section="section" />
+        <DeviceDashboard v-if="section === 'overview' || section === 'devices'" :key="section" :api="api" :section="section" :can-manage="user.role === 'admin'" />
         <TasksPage v-else-if="section === 'tasks' || section === 'environments'" :key="section" :api="api" :environment-only="section === 'environments'" :initial-schedule="initialSchedule" />
         <RunsPage v-else-if="section === 'runs'" :api="api" />
-        <NotificationsPage v-else-if="section === 'notifications'" :api="api" />
+        <NotificationsPage v-else-if="section === 'notifications'" :api="api" :can-manage="user.role === 'admin'" />
+        <McpAccessPage v-else-if="section === 'mcp'" :api="api" :user="user" />
+        <AccountsPage v-else-if="section === 'accounts' && user.role === 'admin'" :api="api" :current-user-id="user.id" />
       </main>
     </div>
   </div>

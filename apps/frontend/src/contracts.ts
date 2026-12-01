@@ -1,5 +1,5 @@
 export interface Session {
-  user: { id: string; username: string; role: 'admin' };
+  user: { id: string; username: string; role: 'admin' | 'member' };
   csrf_token: string;
 }
 export interface Device {
@@ -60,7 +60,7 @@ function member<T extends string>(value: unknown, allowed: readonly T[]): T {
 }
 export function parseSession(value: unknown): Session {
   const response = record(value), user = record(response.user);
-  return { user: { id: string(user.id), username: string(user.username), role: member(user.role, ['admin']) }, csrf_token: string(response.csrf_token) };
+  return { user: { id: string(user.id), username: string(user.username), role: member(user.role, ['admin', 'member']) }, csrf_token: string(response.csrf_token) };
 }
 export function parseDevice(value: unknown): Device {
   const device = record(value), machine = record(device.machine);

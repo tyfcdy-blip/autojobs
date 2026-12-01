@@ -1,0 +1,15 @@
+{
+  "arguments": [
+    "docker",
+    "exec",
+    "autojobs-install-check-79d00c68fc1d-runner",
+    "bash",
+    "/var/lib/docker/volumes/autojobs-install-check-79d00c68fc1d-files/_data/upgrade-v201/upgrade.sh",
+    "recover",
+    "--installed-dir",
+    "/var/lib/docker/volumes/autojobs-install-check-79d00c68fc1d-files/_data/release",
+    "--bundle-dir",
+    "/var/lib/docker/volumes/autojobs-install-check-79d00c68fc1d-files/_data/upgrade-v201"
+  ],
+  "exit_code": 1
+}

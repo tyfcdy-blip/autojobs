@@ -1,6 +1,26 @@
-# AutoJobs 1.1 平台接口（兼容 v0.3）
+# AutoJobs 2.0.1 平台接口（保留1.1与执行端v0.3兼容）
 
-所有路径以 `/api` 开头。管理员 JSON 写入沿用 Cookie、Origin 和 X-CSRF-Token。设备沿用 Bearer。错误沿用 `{error:{code,message}}`。时间 ISO UTC，显示/计划 Asia/Shanghai。列表 `{items,total,page,page_size}`，page从1、page_size默认20最大100。
+通知渠道新增 `offline_delay_seconds`：整数秒60至86400。创建省略默认300；更新省略保留旧策略；存量密文没有字段时默认300。GET/POST/PUT渠道响应包含该字段。通知发送及重试前检查对应失联事件仍有效；仅掉线引起的待核实通知延迟，在线执行端报告的待核实仍按原规则通知。
+
+`DELETE /api/notifications/channels/{channel_id}` 返回 `{id,deleted:true}`，需要现有平台通知管理写权限，网页登录需Origin/CSRF。不存在返回404；通知历史保留、channel_id置null，pending/sending静默，渠道密文删除并审计；不撤回已送达消息。MCP新增 `autojobs_delete_notification_channel`，沿用`notifications:manage`作用域；创建/更新工具支持同名延迟参数。
+
+所有路径以 `/api` 开头。浏览器 JSON 写入沿用 Cookie、Origin 和 X-CSRF-Token。设备沿用 Bearer。错误沿用 `{error:{code,message}}`。时间 ISO UTC，显示/计划 Asia/Shanghai。列表 `{items,total,page,page_size}`，page从1、page_size默认20最大100。
+
+## MCP 令牌与远程入口
+
+- 浏览器账号 `GET /mcp-tokens` 分页查询：成员仅本人，管理员全部。`POST /mcp-tokens` 输入 `{name:string(1..80),profile:readonly|operator|admin=operator,expires_in_days:int(1..365)=90,data_scope?:personal|platform}`，201返回 `{token,record}`，完整token仅此响应显示。
+- `POST /mcp-tokens/{id}/revoke {}` 返回record；撤销幂等，未知或无权UUID404。record包含id/name/prefix/profile/scopes/data_scope/created_by/created_by_username/created_at/expires_at/revoked_at/last_used_at，不返回摘要或完整令牌。仍使用Cookie/CSRF；MCP不能管理令牌。
+- `/mcp/` 是标准Streamable HTTP入口，严格Bearer MCP令牌，不使用浏览器Cookie。工具、权限、上传、部署子路径及事务边界见 [2.0架构](../../docs/architecture/mcp-v2.md)。完整外部地址为`<中台基址>/api/mcp/`；令牌不能调用执行端API，也不能替代其它REST路由的Cookie认证。
+- profile操作权限与data_scope同时限制：operator固定personal，维护本账号通过网页/任意令牌创建的任务；admin固定platform且仅管理员账号可签发；readonly默认personal，管理员可指定platform。账号创建人为服务端身份，管理员个人令牌同样不能访问他人任务。成员不能签发admin或platform范围令牌。接口记录按任务归属过滤，详情不可通过猜ID绕过。
+
+## 账号管理与归属
+
+- `/auth/login`、`/auth/session`返回真实`user.role=admin|member`。已有账号迁移为admin；停用账号不能登录，凭据查询实时检查启用状态。
+- `GET /accounts`：平台管理员分页查询，返回`{items,total,page,page_size}`。账号记录`{id,username,role,is_active,created_at}`，无密码/摘要。
+- `POST /accounts {username,password,role=member}`：201；用户名3–32字符、小写字母开头，后续字母/数字/下划线/点/短横线；密码12–128字符。重名409，非法/未知字段422。
+- `PUT /accounts/{id} {role:admin|member,is_active:boolean}`、`POST /accounts/{id}/reset-password {password}`：返回账号记录；不支持删除、改名或MCP调用。禁用、角色变更和密码重置撤销所有会话及令牌，任务/定时保留；禁止自停用/自降权及失去最后可用管理员。
+- 任务响应增加`created_by`、`created_by_username`（历史未知可null），输入不接受此字段。任务/版本、运行/环境、停止/取消、通知记录、列表分页/计数及任务统计统一按归属控制；个人可读共享设备基本状态，但隐藏他人活动详情。全局通知配置及设备配对/撤销需平台范围。
+- 0004迁移仅可信创建审计回填归属，不明保留null由管理员管理；旧operator/readonly范围收窄为personal。权限/账号变化涉及DB和回退门禁，详见[账号与令牌手册](../../docs/runbooks/accounts-and-tokens.md)。
 
 ## 任务与版本
 

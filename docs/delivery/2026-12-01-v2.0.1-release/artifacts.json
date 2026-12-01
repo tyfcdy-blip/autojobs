@@ -1,0 +1,21 @@
+{
+  "archive": "D:\\codex\\autojobs\\data\\tmp\\v2-delivery\\AutoJobs-Upgrade-2.0.1-20261201-r1.tar.gz",
+  "bytes": 63602284,
+  "sha256": "90ba17957793083a67894ce1e3902bfa863d2c54a1cc51d07d7daaff149e9b1c",
+  "checksum": "D:\\codex\\autojobs\\data\\tmp\\v2-delivery\\AutoJobs-Upgrade-2.0.1-20261201-r1.SHA256SUMS.txt",
+  "manifest_sha256": "f143f62b50a24a9fbeaab73ec92313a2afeee166203ebfee10010fff67191735",
+  "image": {
+    "tag": "autojobs-server:2.0.1-20261201",
+    "id": "sha256:b951e14491501ca344c96745688ac557f17bad5242cffcfa6c380c92d2d45100",
+    "platform": "linux/amd64"
+  },
+  "source": {
+    "base_commit": "b75e99f44a8f02a2766ffa507a741e2ca8bb1aa2",
+    "working_tree_dirty": true,
+    "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+  },
+  "payload_files": 22,
+  "all_file_hashes_valid": true,
+  "checksum_lf": true,
+  "timestamps_valid": true
+}

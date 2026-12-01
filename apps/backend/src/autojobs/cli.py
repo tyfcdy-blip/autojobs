@@ -13,7 +13,7 @@ from autojobs.errors import ServiceError
 from autojobs.main import create_app, utc_now
 from autojobs.migration import upgrade
 from autojobs.persistence.database import Database
-from autojobs.services.auth import create_admin
+from autojobs.services.auth import create_account
 from autojobs.settings import Settings
 
 
@@ -25,6 +25,9 @@ def main() -> None:
     control.add_argument("--once", action="store_true")
     administrator = commands.add_parser("admin-create", help="交互创建管理员，无默认账号")
     administrator.add_argument("--username", required=True)
+    account = commands.add_parser("account-create", help="交互创建管理员或普通成员")
+    account.add_argument("--username", required=True)
+    account.add_argument("--role", choices=("admin", "member"), default="member")
     serve = commands.add_parser("serve", help="启动 API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -34,10 +37,10 @@ def main() -> None:
         if arguments.command == "migrate":
             upgrade(settings)
             print("数据库迁移完成。")
-        elif arguments.command == "admin-create":
+        elif arguments.command in {"admin-create", "account-create"}:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", getpass.GetPassWarning)
-                password = getpass.getpass("管理员密码（12–128字符）：")
+                password = getpass.getpass("账号密码（12–128字符）：")
                 confirmation = getpass.getpass("再次输入密码：")
             if password != confirmation:
                 print("两次密码不一致，未创建账号。", file=sys.stderr)
@@ -45,8 +48,9 @@ def main() -> None:
             database = Database(settings)
             try:
                 with database.sessions() as session:
-                    create_admin(session, arguments.username, password, utc_now())
-                print("管理员创建完成。")
+                    create_account(session, arguments.username, password, utc_now(),
+                                   role="admin" if arguments.command == "admin-create" else arguments.role)
+                print("账号创建完成。")
             finally:
                 database.close()
         elif arguments.command == "control":

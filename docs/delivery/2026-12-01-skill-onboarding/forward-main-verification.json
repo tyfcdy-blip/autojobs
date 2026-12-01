@@ -1,0 +1,23 @@
+{
+  "shared_package_validator_passed": true,
+  "entrypoint": "main.py",
+  "package_sha256": "e28a272cdc79dd73fc555d1473995d16cb3156527c3edab6c3c9fb9885f211a5",
+  "sdk_matches_canonical": true,
+  "sample_rows": [
+    {
+      "order_id": "A001",
+      "quantity": "2"
+    },
+    {
+      "order_id": "A002",
+      "quantity": "7"
+    },
+    {
+      "order_id": "A003",
+      "quantity": "5"
+    }
+  ],
+  "sample_status": "success",
+  "repeated_status": "failed",
+  "repeated_error": "OUTPUT_EXISTS"
+}

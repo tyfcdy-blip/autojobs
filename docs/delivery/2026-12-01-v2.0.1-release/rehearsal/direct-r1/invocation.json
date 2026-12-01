@@ -1,0 +1,20 @@
+{
+  "arguments": [
+    "D:\\codex\\autojobs\\apps\\backend\\.venv\\Scripts\\python.exe",
+    "tests/integration/verify_v201_direct_upgrade.py",
+    "--old-bundle-dir",
+    "data/tmp/AutoJobs-Server-20261123-Container-Test",
+    "--v11-bundle-dir",
+    "data/tmp/v11-delivery/AutoJobs-Upgrade-1.1.0-20261128-r5",
+    "--bundle-dir",
+    "data/tmp/v2-delivery/AutoJobs-Upgrade-2.0.1-20261201-r1",
+    "--evidence-dir",
+    "data/tmp/v201-release-direct-r1"
+  ],
+  "harness_sha256": "ec4957d61106b473b614ba824578d0c40bdfb5c425be7f99466eca196c60b67a",
+  "manifest_sha256": {
+    "old": "5069453209ce77711186f5becb3c548e86e4b516c48a915a315b91f9da5e412e",
+    "v11": "e7a431645f8ab253ec225b6b788fbbeeffbe0416c306129016c801b64d79a63b",
+    "patch": "f143f62b50a24a9fbeaab73ec92313a2afeee166203ebfee10010fff67191735"
+  }
+}

@@ -27,6 +27,7 @@ class Task(Base):
     __tablename__ = "tasks"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(80))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
     configuration: Mapped[dict[str, Any]] = mapped_column(JSONB)
     current_version_id: Mapped[str | None] = mapped_column(String(36))

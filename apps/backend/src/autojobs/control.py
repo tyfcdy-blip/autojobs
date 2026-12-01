@@ -87,7 +87,7 @@ def tick(database: Database, settings: Settings, now: datetime, *, deliver: bool
                         "reconciling",
                         "电脑失联，执行结果待核实；不会自动重新执行。",
                     )
-                    notify_run(db, run, now)
+                    notify_run(db, run, now, offline_seen=device.last_seen_at)
             db.commit()
     if not deliver:
         return

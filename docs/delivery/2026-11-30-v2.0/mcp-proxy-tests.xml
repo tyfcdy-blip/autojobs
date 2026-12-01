@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="6.327" timestamp="2026-11-30T18:46:02.695497+08:00" hostname="JIE"><testcase classname="tests.test_mcp_proxy" name="test_shared_nginx_large_mcp_upload_and_limits" time="6.257" /></testsuite></testsuites>

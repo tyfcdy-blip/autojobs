@@ -815,3 +815,604 @@ def test_invalid_database_archive_never_returns_success(tmp_path, monkeypatch):
     with pytest.raises(support.UpgradeError, match="退出码 1"):
         support.backup_database(tmp_path, configuration, {"postgres_container": "db"})
     assert len(calls) == 2
+
+
+def migration_snapshots():
+    frozen = {key: {} for key in support.SNAPSHOT_KEYS}
+    frozen.update(
+        {
+            "snapshot_version": 1,
+            "identity": {
+                "database": "autojobs",
+                "user": "autojobs",
+                "schema": "public",
+                "comment": "autojobs-install:fixture",
+            },
+            "revision": [support.SOURCE_REVISION],
+            "active_runs": 0,
+            "tables": {"users": "old-users", "tasks": "old-tasks"},
+            "settings_sha256": "original-settings",
+            "environment_sha256": "original-environment",
+        }
+    )
+    migrated = copy.deepcopy(frozen)
+    migrated.update(
+        {
+            "revision": [support.TARGET_REVISION],
+            "tables": {
+                "users": "migrated-users",
+                "tasks": "migrated-tasks",
+                "mcp_tokens": "empty",
+            },
+            "legacy_snapshot": copy.deepcopy(frozen),
+            "migration_initial": True,
+        }
+    )
+    return frozen, migrated
+
+
+def test_migration_identity_is_explicitly_stage_bound():
+    frozen, migrated = migration_snapshots()
+    support.identity(frozen, "fixture")
+    support.identity(migrated, "fixture", support.TARGET_REVISION)
+    with pytest.raises(support.UpgradeError):
+        support.identity(migrated, "fixture")
+    with pytest.raises(support.UpgradeError):
+        support.identity(frozen, "fixture", support.TARGET_REVISION)
+
+
+@pytest.mark.parametrize(
+    "changed", ["missing_projection", "old_data", "new_data", "revision", "identity"]
+)
+def test_migration_verification_rejects_unapproved_changes(changed):
+    frozen, migrated = migration_snapshots()
+    record = {"installation_id": "fixture", "frozen": frozen}
+    upgrade.verify_migrated(record, migrated)
+    if changed == "missing_projection":
+        migrated.pop("legacy_snapshot")
+    elif changed == "old_data":
+        migrated["legacy_snapshot"]["tables"]["tasks"] = "changed"
+    elif changed == "new_data":
+        migrated["migration_initial"] = False
+    elif changed == "revision":
+        migrated["revision"] = ["0003_mcp_tokens"]
+    else:
+        migrated["identity"]["comment"] = "other-installation"
+    with pytest.raises(support.UpgradeError):
+        upgrade.verify_migrated(record, migrated)
+
+
+@pytest.mark.parametrize(
+    "phase",
+    [
+        "migrating",
+        "migrated",
+        "verified",
+        "opening_api",
+        "api_open",
+        "migration_blocked",
+    ],
+)
+def test_migration_started_always_freezes_without_restoring_old_program(
+    tmp_path, monkeypatch, phase
+):
+    (tmp_path / ".autojobs-upgrade").mkdir()
+    record = {
+        "phase": phase,
+        "migration_started": True,
+        "operation_id": "a" * 32,
+        "candidate_image_id": "sha256:new",
+        "candidate_override": str(tmp_path / "override"),
+        "settings": {"project_name": "fixture"},
+    }
+    calls = []
+    monkeypatch.setattr(
+        upgrade, "stop_migration", lambda *args: calls.append("migration-stopped")
+    )
+    monkeypatch.setattr(upgrade, "stop", lambda *args: calls.append("services-stopped"))
+    monkeypatch.setattr(
+        upgrade, "old_command", lambda *args: pytest.fail("迁移后不能恢复旧程序")
+    )
+    with pytest.raises(support.UpgradeError, match="resume"):
+        upgrade.restore_program(tmp_path, tmp_path, record)
+    assert calls == ["migration-stopped", "services-stopped"]
+    assert record["phase"] == "migration_blocked"
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_migration_is_pinned_and_terminated_even_on_command_failure(monkeypatch, fails):
+    stopped = []
+    image_id, operation_id = "sha256:" + "a" * 64, "b" * 32
+    frozen, _ = migration_snapshots()
+    monkeypatch.setattr(support, "stop_migration", lambda *args: stopped.append(args))
+
+    def execute(command, source, expected, **kwargs):
+        assert command == ["fixture"] and expected == image_id
+        assert source == b"verified probe source"
+        assert kwargs["arguments"][0] == "--migrate"
+        assert json.loads(kwargs["arguments"][1]) == {
+            key: frozen[key]
+            for key in ("identity", "settings_sha256", "environment_sha256")
+        }
+        assert kwargs["run_options"] == [
+            "--name",
+            "autojobs-migration-" + operation_id,
+            "--label",
+            "com.autojobs.upgrade.transaction=" + operation_id,
+        ]
+        if fails:
+            raise support.UpgradeError("timeout")
+        return ""
+
+    monkeypatch.setattr(support, "image_python", execute)
+    if fails:
+        with pytest.raises(support.UpgradeError, match="timeout"):
+            support.migrate(
+                ["fixture"], image_id, operation_id, b"verified probe source", frozen
+            )
+    else:
+        support.migrate(
+            ["fixture"], image_id, operation_id, b"verified probe source", frozen
+        )
+    assert stopped == [(operation_id, image_id)] * 2
+
+
+@pytest.mark.parametrize("invalid", ["image", "label", "operation", "multiple"])
+def test_migration_cleanup_never_stops_an_unowned_container(monkeypatch, invalid):
+    image_id, operation_id = "sha256:" + "a" * 64, "b" * 32
+    commands = []
+    current = {
+        "Image": image_id,
+        "Config": {"Labels": {"com.autojobs.upgrade.transaction": operation_id}},
+    }
+    if invalid == "image":
+        current["Image"] = "sha256:other"
+    if invalid == "label":
+        current["Config"]["Labels"].clear()
+    monkeypatch.setattr(
+        support,
+        "run",
+        lambda command, **kwargs: (
+            commands.append(command) or ("one two" if invalid == "multiple" else "one")
+        ),
+    )
+    monkeypatch.setattr(support, "inspect", lambda *args: current)
+    with pytest.raises(support.UpgradeError):
+        support.stop_migration(
+            "invalid" if invalid == "operation" else operation_id, image_id
+        )
+    assert not any("rm" in command for command in commands)
+
+
+def test_completed_previous_state_must_validate_before_new_preflight(
+    tmp_path, monkeypatch
+):
+    def invalid_status(*args):
+        raise support.UpgradeError("previous-drift")
+
+    monkeypatch.setattr(upgrade, "status", invalid_status)
+    monkeypatch.setattr(
+        upgrade, "verify_payload", lambda *args: pytest.fail("不能接管漂移的已完成升级")
+    )
+    with pytest.raises(support.UpgradeError, match="previous-drift"):
+        upgrade.check(tmp_path, tmp_path, {"phase": "complete"})
+
+
+@pytest.fixture
+def migration_resume(tmp_path, monkeypatch, container):
+    installed, bundle = tmp_path / "installed", tmp_path / "bundle"
+    (installed / ".autojobs-upgrade").mkdir(parents=True)
+    (bundle / "frontend").mkdir(parents=True)
+    (bundle / "frontend/index.html").write_bytes(b"new homepage")
+    (bundle / "upgrade_probe.py").write_text("fixture")
+    (bundle / "manifest.json").write_text("{}")
+    (installed / "index.html").write_bytes(b"old homepage")
+    frozen, migrated = migration_snapshots()
+    settings = {
+        "project_name": "fixture",
+        "public_url": "https://fixture.invalid/autojobs/",
+    }
+    image_id = "sha256:" + "a" * 64
+    runtime = {
+        service: {**copy.deepcopy(container), "Image": image_id}
+        for service in support.SERVICES
+    }
+    record = {
+        "phase": "migration_blocked",
+        "migration_started": True,
+        "operation_id": "b" * 32,
+        "source_revision": support.SOURCE_REVISION,
+        "target_revision": support.TARGET_REVISION,
+        "installation_id": "fixture",
+        "settings": settings,
+        "protected": {},
+        "proxy": {},
+        "files": {},
+        "bundle_sha256": support.sha(bundle / "manifest.json"),
+        "candidate_image_id": image_id,
+        "candidate_override": str(tmp_path / "override"),
+        "old_runtime": runtime,
+        "frontend": str(installed),
+        "old_index_sha256": support.sha(installed / "index.html"),
+        "new_index_sha256": support.sha(bundle / "frontend/index.html"),
+        "index_mode": 0o644,
+        "frozen": frozen,
+    }
+    for filename in ("install.sh", "install-container.sh"):
+        launcher = installed / filename
+        launcher.write_text("old launcher")
+        record["files"][str(launcher)] = {
+            "sha256": support.sha(launcher),
+            "mode": 0o644,
+        }
+    commands = []
+    manifest = {
+        "files": {name: {} for name in upgrade.REQUIRED},
+        "image": {"tag": "fixture:new"},
+    }
+    monkeypatch.setattr(upgrade, "verify_payload", lambda *args: manifest)
+    monkeypatch.setattr(
+        upgrade,
+        "read_state",
+        lambda *args: {"installation_id": "fixture", "settings": settings},
+    )
+    monkeypatch.setattr(upgrade, "image_identity", lambda *args: image_id)
+    monkeypatch.setattr(
+        upgrade, "stop_migration", lambda *args: commands.append("stop-migration")
+    )
+    monkeypatch.setattr(upgrade, "stop", lambda *args: commands.append("stop-services"))
+    monkeypatch.setattr(upgrade, "migrate", lambda *args: commands.append("migrate"))
+    monkeypatch.setattr(
+        upgrade, "create_checked", lambda *args: commands.append("create")
+    )
+    monkeypatch.setattr(upgrade, "apply_proxy", lambda *args: commands.append("proxy"))
+    monkeypatch.setattr(upgrade, "verify_proxy", lambda *args: None)
+    monkeypatch.setattr(
+        upgrade,
+        "verify_resume_runtime",
+        lambda *args: commands.append("runtime-checked"),
+    )
+    monkeypatch.setattr(
+        upgrade, "probe", lambda *args, **kwargs: copy.deepcopy(migrated)
+    )
+    monkeypatch.setattr(
+        upgrade, "run", lambda command, **kwargs: commands.append(command[-2:])
+    )
+    monkeypatch.setattr(upgrade, "wait_api", lambda *args: None)
+    monkeypatch.setattr(upgrade, "public_ready", lambda *args: None)
+    monkeypatch.setattr(upgrade, "containers", lambda *args: ({}, runtime))
+    return installed, bundle, record, migrated, commands
+
+
+@pytest.mark.parametrize(
+    "revision", [support.SOURCE_REVISION, "0003_mcp_tokens", support.TARGET_REVISION]
+)
+def test_migration_resume_continues_known_revision_without_replacing_frozen_evidence(
+    monkeypatch, migration_resume, revision
+):
+    installed, bundle, record, migrated, commands = migration_resume
+    original = copy.deepcopy(record["frozen"])
+    current = copy.deepcopy(
+        original if revision == support.SOURCE_REVISION else migrated
+    )
+    current["revision"] = [revision]
+    monkeypatch.setattr(
+        upgrade,
+        "probe",
+        lambda *args, **kwargs: copy.deepcopy(
+            migrated if kwargs.get("validate") else current
+        ),
+    )
+    upgrade.resume(installed, bundle, record)
+    assert record["phase"] == "complete" and record["frozen"] == original
+    assert commands.count("migrate") == (revision != support.TARGET_REVISION)
+    assert (
+        commands.index("create")
+        < commands.index(["start", "autojobs-api"])
+        < commands.index(["start", "autojobs-control"])
+    )
+    upgrade.verify_guards(record)
+    assert (installed / "index.html").read_bytes() == b"new homepage"
+
+
+@pytest.mark.parametrize("changed", ["legacy", "initial", "revision"])
+def test_unopened_migration_resume_rejects_database_drift(migration_resume, changed):
+    installed, bundle, record, migrated, commands = migration_resume
+    if changed == "legacy":
+        migrated["legacy_snapshot"]["tables"]["tasks"] = "external-write"
+    elif changed == "initial":
+        migrated["migration_initial"] = False
+    else:
+        migrated["revision"] = ["unexpected"]
+    with pytest.raises(support.UpgradeError, match="保持冻结"):
+        upgrade.resume(installed, bundle, record)
+    assert record["phase"] == "migration_blocked"
+    assert "create" not in commands and "migrate" not in commands
+    assert not any(
+        isinstance(command, list) and command[0] == "start" for command in commands
+    )
+
+
+def test_opened_migration_resume_preserves_new_data_and_does_not_remigrate(
+    migration_resume,
+):
+    installed, bundle, record, migrated, commands = migration_resume
+    record["api_was_opened"] = True
+    migrated["migration_initial"] = False
+    migrated["legacy_snapshot"]["tables"]["users"] = "new-business-write"
+    upgrade.resume(installed, bundle, record)
+    assert record["phase"] == "complete" and "migrate" not in commands
+    assert (
+        record["resumed_snapshot"]["legacy_snapshot"]["tables"]["users"]
+        == "new-business-write"
+    )
+    assert record["frozen"]["tables"]["users"] == "old-users"
+
+
+@pytest.fixture
+def resumed_containers(tmp_path, monkeypatch, container):
+    old_image, candidate_image = "sha256:old", "sha256:new"
+    old_override, candidate_override = (
+        tmp_path / "previous.json",
+        tmp_path / "candidate.json",
+    )
+    originals = {}
+    for service in support.SERVICES:
+        original = copy.deepcopy(container)
+        original["Image"] = old_image
+        original["Config"]["Labels"]["com.docker.compose.service"] = service
+        original["Config"]["Labels"]["com.docker.compose.project.config_files"] = (
+            ",".join(upgrade.expected_files(tmp_path, old_override))
+        )
+        originals[service] = original
+    actual = copy.deepcopy(originals)
+    configuration = {
+        "services": {
+            service: {**definition(), "image": candidate_image}
+            for service in support.SERVICES
+        }
+    }
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return (
+            json.dumps(configuration)
+            if command[-3:] == ["config", "--format", "json"]
+            else command[-1]
+        )
+
+    monkeypatch.setattr(upgrade, "run", run)
+    monkeypatch.setattr(upgrade, "inspect", lambda identifier: actual[identifier])
+    record = {
+        "settings": {"project_name": "fixture"},
+        "old_runtime": originals,
+        "old_images": {service: old_image for service in support.SERVICES},
+        "candidate_image_id": candidate_image,
+        "old_override": str(old_override),
+        "candidate_override": str(candidate_override),
+    }
+    return record, actual, calls
+
+
+@pytest.mark.parametrize(
+    "candidate_services", [[], ["autojobs-api"], list(support.SERVICES)]
+)
+def test_resume_accepts_original_candidate_and_interrupted_mixed_containers(
+    tmp_path, resumed_containers, candidate_services
+):
+    record, actual, calls = resumed_containers
+    for service in candidate_services:
+        actual[service]["Image"] = record["candidate_image_id"]
+        actual[service]["Config"]["Image"] = record["candidate_image_id"]
+        actual[service]["Config"]["Labels"][
+            "com.docker.compose.project.config_files"
+        ] = ",".join(
+            upgrade.expected_files(tmp_path, Path(record["candidate_override"]))
+        )
+    upgrade.verify_resume_runtime(tmp_path, record, ["fixture"])
+    assert len(calls) == 3
+    assert not any("stop" in call or "create" in call for call in calls)
+
+
+@pytest.mark.parametrize(
+    "drift", ["resources", "environment", "project", "image", "command"]
+)
+def test_resume_rejects_runtime_drift_before_mutating_containers(
+    tmp_path, resumed_containers, drift
+):
+    record, actual, calls = resumed_containers
+    current = actual["autojobs-api"]
+    if drift == "resources":
+        current["HostConfig"]["Memory"] *= 2
+    elif drift == "environment":
+        current["Config"]["Env"].append("AUTOJOBS_UNTRACKED=changed")
+    elif drift == "project":
+        current["Config"]["Labels"]["com.docker.compose.project"] = "unrelated"
+    elif drift == "image":
+        current["Image"] = "sha256:unrelated"
+    else:
+        current["Config"]["Cmd"] = ["other-program"]
+    with pytest.raises(support.UpgradeError):
+        upgrade.verify_resume_runtime(tmp_path, record, ["fixture"])
+    assert not any("stop" in call or "create" in call for call in calls)
+
+
+@pytest.mark.parametrize("revision", [support.SOURCE_REVISION, support.TARGET_REVISION])
+def test_supported_source_accepts_only_explicit_known_schema(revision):
+    frozen, migrated = migration_snapshots()
+    value = frozen if revision == support.SOURCE_REVISION else migrated
+    assert upgrade.supported_source(value, "fixture") == revision
+
+
+@pytest.mark.parametrize(
+    "revision",
+    [
+        [],
+        ["0003_mcp_tokens"],
+        ["unknown"],
+        [support.SOURCE_REVISION, support.TARGET_REVISION],
+    ],
+)
+def test_supported_source_rejects_ambiguous_or_partial_schema(revision):
+    with pytest.raises(support.UpgradeError, match="支持"):
+        upgrade.supported_source({"revision": revision}, "fixture")
+
+
+def test_proxy_state_carries_completed_digest_without_rewriting_installation(tmp_path):
+    state = {
+        "nginx": {
+            "snippet": str(tmp_path / "snippet"),
+            "site": str(tmp_path / "site"),
+            "snippet_sha256": "initial",
+        }
+    }
+    previous = {
+        "phase": "complete",
+        "proxy": {
+            "snippet": state["nginx"]["snippet"],
+            "site": state["nginx"]["site"],
+            "after_sha256": "v2-digest",
+        },
+    }
+    updated = upgrade.proxy_state(state, previous)
+    assert updated["nginx"]["snippet_sha256"] == "v2-digest"
+    assert state["nginx"]["snippet_sha256"] == "initial"
+    previous["proxy"]["site"] = "other-site"
+    with pytest.raises(support.UpgradeError, match="归属"):
+        upgrade.proxy_state(state, previous)
+
+
+def test_proxy_state_recovered_retry_uses_verified_original_digest(tmp_path):
+    snippet, site, index = (
+        tmp_path / "snippet",
+        tmp_path / "site",
+        tmp_path / "index.html",
+    )
+    snippet.write_bytes(b"v2-proxy")
+    site.write_bytes(b"shared-site")
+    index.write_bytes(b"v2-index")
+    state = {
+        "nginx": {
+            "snippet": str(snippet),
+            "site": str(site),
+            "snippet_sha256": "initial",
+        }
+    }
+    previous = {
+        "phase": "recovered",
+        "protected": {str(site): support.sha(site), str(snippet): support.sha(snippet)},
+        "frontend": str(tmp_path),
+        "old_index_sha256": support.sha(index),
+        "proxy": {
+            "snippet": str(snippet),
+            "site": str(site),
+            "before_sha256": support.sha(snippet),
+        },
+    }
+    assert upgrade.proxy_state(state, previous)["nginx"][
+        "snippet_sha256"
+    ] == support.sha(snippet)
+    snippet.write_bytes(b"unexpected")
+    with pytest.raises(support.UpgradeError):
+        upgrade.proxy_state(state, previous)
+
+
+def test_patch_resume_keeps_member_token_data_and_target_schema(
+    tmp_path, monkeypatch, resume_fixture
+):
+    record, _commands = resume_fixture
+    record["source_revision"] = support.TARGET_REVISION
+    record["target_revision"] = support.TARGET_REVISION
+    calls = []
+    monkeypatch.setattr(
+        upgrade,
+        "identity",
+        lambda snapshot, installation, revision: calls.append(revision),
+    )
+    upgrade.resume(tmp_path, tmp_path, record)
+    assert calls == [support.TARGET_REVISION] and record["phase"] == "complete"
+    assert record["resumed_snapshot"]["tables"]["devices"] == "new-heartbeat"
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_patch_apply_never_migrates_and_requires_whole_snapshot(
+    migration_resume, monkeypatch, changed
+):
+    installed, bundle, prior, snapshot, commands = migration_resume
+    snapshot["migration_initial"] = False
+    snapshot["tables"]["mcp_tokens"] = {
+        "count": 3,
+        "sha256": "personal-and-platform-tokens",
+    }
+    snapshot["tables"]["users"] = {"count": 4, "sha256": "admin-member-accounts"}
+    runtime = prior["old_runtime"]
+    image_id = prior["candidate_image_id"]
+    old_configuration = {
+        "services": {service: {"image": "old-version"} for service in support.SERVICES}
+    }
+    new_configuration = copy.deepcopy(old_configuration)
+    for service in support.SERVICES:
+        new_configuration["services"][service]["image"] = image_id
+    manifest = {
+        "image": {"tag": "new-version"},
+        "files": {
+            "frontend/index.html": {
+                "sha256": support.sha(bundle / "frontend/index.html")
+            }
+        },
+    }
+    state = {"installation_id": "fixture", "settings": prior["settings"]}
+    monkeypatch.setattr(
+        upgrade,
+        "check",
+        lambda *args: (
+            manifest,
+            state,
+            {"frontend": installed},
+            ["old"],
+            old_configuration,
+            runtime,
+        ),
+    )
+    monkeypatch.setattr(upgrade, "protected_files", lambda *args: {})
+    monkeypatch.setattr(upgrade, "backup_files", lambda *args: prior["files"])
+    monkeypatch.setattr(upgrade, "plan_proxy", lambda *args: {})
+    monkeypatch.setattr(upgrade, "prepare_proxy", lambda *args: {})
+    monkeypatch.setattr(upgrade, "prepare_assets", lambda *args: None)
+    monkeypatch.setattr(upgrade, "backup_database", lambda *args: {})
+    monkeypatch.setattr(upgrade, "inspect", lambda *args: {"Id": image_id})
+
+    def process(command, **kwargs):
+        if command[-3:] == ["config", "--format", "json"]:
+            return json.dumps(new_configuration)
+        return "image-present"
+
+    monkeypatch.setattr(upgrade, "run", process)
+    counter = []
+
+    def checked(*args, **kwargs):
+        value = copy.deepcopy(snapshot)
+        counter.append(kwargs.get("validate", False))
+        if changed and kwargs.get("validate"):
+            value["tables"]["mcp_tokens"] = "unexpected-write"
+        return value
+
+    monkeypatch.setattr(upgrade, "probe", checked)
+    monkeypatch.setattr(
+        upgrade, "migrate", lambda *args: pytest.fail("patch must not execute DDL")
+    )
+    monkeypatch.setattr(
+        upgrade, "restore_program", lambda *args: commands.append("restored")
+    )
+    if changed:
+        with pytest.raises(support.UpgradeError, match="恢复原程序"):
+            upgrade.apply(installed, bundle, None)
+        assert "create" not in commands and "restored" in commands
+    else:
+        upgrade.apply(installed, bundle, None)
+        journal = json.loads(upgrade.journal_path(installed).read_text())
+        assert journal["phase"] == "complete" and "migration_started" not in journal
+        assert journal["source_revision"] == support.TARGET_REVISION
+        assert journal["frozen"]["tables"] == snapshot["tables"]
+        assert "create" in commands

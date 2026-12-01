@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from autojobs.errors import ServiceError
 from autojobs.persistence.models import User
 from autojobs.persistence.operations import Run, Task, TaskVersion
+from autojobs.services.access import Actor, run_visible
 from autojobs.services.auth import audit
 from autojobs.services.devices import get_device
 from autojobs.services.tasks import get_task
@@ -51,8 +52,12 @@ def run_view(run: Run) -> dict[str, Any]:
     }
 
 
-def get_run(db: Session, run_id: str, *, lock: bool = False) -> Run:
+def get_run(
+    db: Session, run_id: str, *, lock: bool = False, actor: User | Actor | None = None
+) -> Run:
     query = select(Run).where(Run.id == run_id)
+    if actor is not None:
+        query = query.where(run_visible(actor))
     run = db.scalar(
         query.with_for_update().execution_options(populate_existing=True) if lock else query
     )
@@ -143,14 +148,14 @@ def submit(
     task_id: str,
     request_id: str,
     operation: str,
-    user: User,
+    user: User | Actor,
     settings: Settings,
     now: datetime,
     *,
     parameters: list[TaskParameter] | None = None,
 ) -> Run:
     # 同一任务锁防重复点击；全局request_id唯一约束还覆盖跨任务冲突。
-    task = get_task(db, task_id, lock=True)
+    task = get_task(db, task_id, lock=True, actor=user)
     device = get_device(db, task.device_id)
     if device.revoked_at:
         raise ServiceError(409, "DEVICE_REVOKED", "执行电脑已撤销，请重新选择电脑。")
@@ -164,10 +169,12 @@ def submit(
     return run
 
 
-def request_stop(db: Session, run_id: str, user: User, now: datetime, *, cancel: bool) -> Run:
-    target = get_run(db, run_id)
+def request_stop(
+    db: Session, run_id: str, user: User | Actor, now: datetime, *, cancel: bool
+) -> Run:
+    target = get_run(db, run_id, actor=user)
     get_device(db, target.device_id, lock=True)
-    run = get_run(db, run_id, lock=True)
+    run = get_run(db, run_id, lock=True, actor=user)
     if run.state in TERMINAL:
         return run
     if run.authorized_at is None:

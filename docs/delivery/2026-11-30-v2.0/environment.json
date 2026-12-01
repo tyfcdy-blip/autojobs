@@ -1,0 +1,10 @@
+{
+  "os": "Windows-11-10.0.26100-SP0",
+  "python": "3.12.7",
+  "postgres": "postgres (PostgreSQL) 17.11 (Debian 17.11-1.pgdg12+2)",
+  "database_isolated": true,
+  "production_access": false,
+  "database_container_removed": true,
+  "nginx_test_container_removed_by_fixture": true,
+  "existing_runtime_unchanged": true
+}

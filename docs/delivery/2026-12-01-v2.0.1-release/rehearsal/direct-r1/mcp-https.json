@@ -1,0 +1,8 @@
+{
+  "tls_verified": true,
+  "anonymous_status": 401,
+  "authenticated_status": 200,
+  "tool_count": 26,
+  "list_tasks_status": 200,
+  "tool_is_error": false
+}

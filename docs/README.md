@@ -1,6 +1,20 @@
 # 项目文档导航
 
-本目录服务于需求澄清、实现、测试、审查和长期维护。项目已经实现 M0 本机执行端，以及 M1A 中台登录、电脑配对与监控。目标部署仍为阿里云 Linux Docker 中台与两台 Windows 10 执行电脑；现场和生产门禁未通过。文档中的未来验收清单不是已完成的产品测试证据。
+2.0.1：[离线等待提醒与通知渠道删除](runbooks/v2.0.1-notifications.md)、[实施与验证记录](delivery/2026-12-01-v2.0.1/report.md)。
+
+2.0.1更新包：[生产服务器操作](runbooks/v2.0.1-production-upgrade.md)、[保留配置发布及Git同步记录](delivery/2026-12-01-v2.0.1-release/report.md)。
+
+本目录服务于需求澄清、实现、测试、审查和长期维护。项目已完成1.1中台生产升级回执，并在2.0开发分支增加远程MCP与令牌授权。生产部署在阿里云Linux Docker，执行端为Windows；各轮现场、自动化与生产证据以对应交付记录为准，不把历史描述或未来验收清单当作当前通过结果。
+
+2.0入口：[远程MCP使用与Skill分发](runbooks/v2.0-mcp.md)、[架构/权限/迁移边界](architecture/mcp-v2.md)、[本轮计划](delivery/2026-11-30-v2.0/plan.md)、[交付及测试记录](delivery/2026-11-30-v2.0/report.md)。
+
+2.0服务器升级：[操作步骤](runbooks/v2.0-production-upgrade.md)、[保留配置与恢复边界](../config/deploy/UPGRADE.md)、[2026-12-01升级包及实际演练证据](delivery/2026-12-01-v2-production-upgrade/report.md)。已完成本地隔离演练，生产执行回执待补。
+
+新项目直接提需求：[安装Skill、编写脚本并部署自动执行](runbooks/autojobs-skill-new-project.md)。完整Skill自带平台说明、脚本规范、初始化模板、自测和部署流程。
+
+账号与权限：[账号管理、个人任务归属和令牌范围](runbooks/accounts-and-tokens.md)，本轮实现与验证见[交付报告](delivery/2026-12-01-account-permissions/report.md)和[实施计划](delivery/2026-12-01-account-permissions/plan.md)。
+
+用户人工验收：[2.0人工测试用例（56条）](runbooks/v2.0-manual-test-cases.md)、[测试结果填写表](runbooks/v2.0-manual-test-results.csv)。按必测、回归和条件用例执行，结果待测试人填写。
 
 阅读顺序：仓库根 [README](../README.md) → [AGENTS.md](../AGENTS.md) → 本次任务涉及的标准与运行手册。任务冲突、权限和停止条件以根目录协作规则及当前用户授权为准。
 
@@ -10,7 +24,7 @@
 
 服务器安装脚本：[安装及恢复操作](../config/deploy/SHARED_DEPLOY.md#使用安装脚本)、[安装器测试与交付记录](delivery/2026-11-23-server-installer/report.json)、[旧 Python 宿主引导修复](delivery/2026-11-23-container-installer/report.json)。脚本由服务器操作者运行，本地验证不代表云端已经部署。
 
-共享服务器部署：[复用 Nginx/PostgreSQL 的安装说明](../config/deploy/SHARED_DEPLOY.md)、[2026-11-23 实施计划](delivery/2026-11-23-shared-server/plan.json)、[验证及交付记录](delivery/2026-11-23-shared-server/report.json)。已确认入口为 `https://ai.muyaju.net/autojobs/`，服务器实际安装和现场验收尚未执行。
+共享服务器部署：[复用 Nginx/PostgreSQL 的安装说明](../config/deploy/SHARED_DEPLOY.md)、[2026-11-23 实施计划](delivery/2026-11-23-shared-server/plan.json)、[当时的验证及交付记录](delivery/2026-11-23-shared-server/report.json)。入口为 `https://ai.muyaju.net/autojobs/`，当前1.1升级状态见 [2026-11-30生产回执](delivery/2026-11-30-v1.1-production/README.md)，现场业务验收另行记录。
 
 新增局域网双机试点：[安装与操作手册](runbooks/lan-pilot.md)、[实施计划](delivery/2026-11-20-lan-pilot/plan.md)、[验证与交付报告](delivery/2026-11-20-lan-pilot/report.md)。
 

@@ -14,8 +14,15 @@ from autojobs.api.operation_models import (
     RunInput,
     TaskInput,
 )
-from autojobs.api.routes import Admin, DatabaseSession, WriteAdmin, instant, settings
-from autojobs.persistence.models import Device
+from autojobs.api.routes import (
+    Admin,
+    DatabaseSession,
+    WriteAdmin,
+    WritePlatformAdmin,
+    instant,
+    settings,
+)
+from autojobs.persistence.models import Device, User
 from autojobs.persistence.operations import (
     Notification,
     NotificationChannel,
@@ -24,6 +31,7 @@ from autojobs.persistence.operations import (
     TaskVersion,
 )
 from autojobs.services import devices, dispatch, notifications, runs, tasks
+from autojobs.services.access import as_actor, notification_visible, run_visible, task_visible
 
 router = APIRouter(prefix="/api")
 Page = Annotated[int, Query(ge=1, le=2147483647)]
@@ -38,8 +46,12 @@ def list_tasks(
     page_size: PageSize = 20,
     schedule: Literal["all", "configured", "enabled", "paused"] = "all",
 ) -> dict[str, Any]:
-    visible = Task.configuration["_deleted_at"].as_string().is_(None)
-    query, count = select(Task).where(visible), select(func.count(Task.id)).where(visible)
+    visible = Task.configuration["_deleted_at"].as_string().is_(None) & task_visible(user)
+    # 名称随原分页查询带出，为鉴权锁后重验保留查询预算；LEFT JOIN不丢历史未知关联。
+    query = (select(Task, User.username, Device.name)
+             .outerjoin(User, Task.created_by == User.id)
+             .outerjoin(Device, Task.device_id == Device.id).where(visible))
+    count = select(func.count(Task.id)).where(visible)
     if schedule != "all":
         configured = or_(
             func.jsonb_array_length(Task.configuration["schedule_times"]) > 0,
@@ -49,9 +61,10 @@ def list_tasks(
         if schedule in ("enabled", "paused"):
             enabled = Task.configuration["schedule_enabled"].as_boolean().is_(schedule == "enabled")
             query, count = query.where(enabled), count.where(enabled)
-    records = db.scalars(
+    task_rows = db.execute(
         query.order_by(Task.created_at, Task.id).offset((page - 1) * page_size).limit(page_size)
     ).all()
+    records = [task for task, _, _ in task_rows]
     version_ids = [task.current_version_id for task in records if task.current_version_id]
     versions = (
         {
@@ -63,20 +76,16 @@ def list_tasks(
         if version_ids
         else {}
     )
-    device_names = (
-        {
-            identifier: name
-            for identifier, name in db.execute(
-                select(Device.id, Device.name).where(
-                    Device.id.in_({task.device_id for task in records})
-                )
-            ).all()
-        }
-        if records
-        else {}
-    )
+    device_names = {
+        task.device_id: device_name for task, _, device_name in task_rows
+        if device_name is not None
+    }
+    creator_names = {
+        task.created_by: username for task, username, _ in task_rows
+        if task.created_by and username is not None
+    }
     return {
-        "items": [tasks.task_view(db, task, versions, device_names) for task in records],
+        "items": [tasks.task_view(db, task, versions, device_names, creator_names) for task in records],
         "total": db.scalar(count),
         "page": page,
         "page_size": page_size,
@@ -92,7 +101,7 @@ def create_task(
 
 @router.get("/tasks/{task_id}")
 def task_detail(task_id: DeviceId, db: DatabaseSession, user: Admin) -> dict[str, Any]:
-    return tasks.task_view(db, tasks.get_task(db, task_id))
+    return tasks.task_view(db, tasks.get_task(db, task_id, actor=user))
 
 
 @router.put("/tasks/{task_id}")
@@ -124,7 +133,7 @@ async def upload_version(
 def list_versions(
     task_id: DeviceId, db: DatabaseSession, user: Admin, page: Page = 1, page_size: PageSize = 20
 ) -> dict[str, Any]:
-    tasks.get_task(db, task_id)
+    tasks.get_task(db, task_id, actor=user)
     query = select(TaskVersion).where(TaskVersion.task_id == task_id)
     records = db.scalars(
         query.order_by(TaskVersion.created_at.desc())
@@ -188,7 +197,8 @@ def list_runs(
     state: str | None = None,
     operation: str | None = None,
 ) -> dict[str, Any]:
-    query, count = select(Run), select(func.count(Run.id))
+    visible = run_visible(user)
+    query, count = select(Run).where(visible), select(func.count(Run.id)).where(visible)
     for column, value in ((Run.task_id, task_id), (Run.state, state), (Run.operation, operation)):
         if value is not None:
             query, count = query.where(column == value), count.where(column == value)
@@ -207,7 +217,7 @@ def list_runs(
 
 @router.get("/runs/{run_id}")
 def run_detail(run_id: DeviceId, db: DatabaseSession, user: Admin) -> dict[str, Any]:
-    return runs.run_view(runs.get_run(db, run_id))
+    return runs.run_view(runs.get_run(db, run_id, actor=user))
 
 
 @router.post("/runs/{run_id}/cancel")
@@ -229,13 +239,14 @@ def task_overview(db: DatabaseSession, user: Admin) -> dict[str, int]:
     groups = {
         state: count
         for state, count in db.execute(
-            select(Run.state, func.count(Run.id)).group_by(Run.state)
+            select(Run.state, func.count(Run.id)).where(run_visible(user)).group_by(Run.state)
         ).all()
     }
     return {
         "tasks_total": db.scalar(
             select(func.count(Task.id)).where(
                 Task.configuration["_deleted_at"].as_string().is_(None)
+                & task_visible(user)
             )
         )
         or 0,
@@ -243,6 +254,7 @@ def task_overview(db: DatabaseSession, user: Admin) -> dict[str, int]:
             select(func.count(Task.id)).where(
                 Task.next_scheduled_at.is_not(None),
                 Task.configuration["_deleted_at"].as_string().is_(None),
+                task_visible(user),
             )
         )
         or 0,
@@ -256,10 +268,12 @@ def task_overview(db: DatabaseSession, user: Admin) -> dict[str, int]:
 
 
 @router.get("/notifications/channels")
-def channels(db: DatabaseSession, user: Admin) -> dict[str, Any]:
+def channels(request: Request, db: DatabaseSession, user: Admin) -> dict[str, Any]:
+    if not as_actor(user).platform_access:
+        return {"items": []}
     return {
         "items": [
-            notifications.channel_view(channel)
+            notifications.channel_view(channel, settings(request))
             for channel in db.scalars(
                 select(NotificationChannel).order_by(NotificationChannel.created_at)
             ).all()
@@ -269,10 +283,10 @@ def channels(db: DatabaseSession, user: Admin) -> dict[str, Any]:
 
 @router.post("/notifications/channels", status_code=201)
 def create_channel(
-    body: ChannelInput, request: Request, db: DatabaseSession, user: WriteAdmin
+    body: ChannelInput, request: Request, db: DatabaseSession, user: WritePlatformAdmin
 ) -> dict[str, Any]:
     return notifications.channel_view(
-        notifications.save_channel(db, body, settings(request), user, instant(request))
+        notifications.save_channel(db, body, settings(request), user, instant(request)), settings(request)
     )
 
 
@@ -282,11 +296,17 @@ def update_channel(
     body: ChannelInput,
     request: Request,
     db: DatabaseSession,
-    user: WriteAdmin,
+    user: WritePlatformAdmin,
 ) -> dict[str, Any]:
     return notifications.channel_view(
-        notifications.save_channel(db, body, settings(request), user, instant(request), channel_id)
+        notifications.save_channel(db, body, settings(request), user, instant(request), channel_id), settings(request)
     )
+
+
+@router.delete("/notifications/channels/{channel_id}")
+def delete_robot(channel_id: DeviceId, request: Request, db: DatabaseSession, user: WritePlatformAdmin) -> dict[str, Any]:
+    notifications.delete_channel(db, channel_id, user, instant(request))
+    return {"id": channel_id, "deleted": True}
 
 
 @router.post("/notifications/channels/{channel_id}/test", status_code=201)
@@ -295,7 +315,7 @@ def test_robot(
     body: EmptyRequest,
     request: Request,
     db: DatabaseSession,
-    user: WriteAdmin,
+    user: WritePlatformAdmin,
 ) -> dict[str, Any]:
     notice = notifications.test_channel(db, channel_id, instant(request))
     return {"id": notice.id, "state": notice.state}
@@ -307,13 +327,14 @@ def delivery_list(
 ) -> dict[str, Any]:
     records = db.scalars(
         select(Notification)
+        .where(notification_visible(user))
         .order_by(Notification.created_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
     return {
         "items": [notifications.delivery_view(record) for record in records],
-        "total": db.scalar(select(func.count(Notification.id))),
+        "total": db.scalar(select(func.count(Notification.id)).where(notification_visible(user))),
         "page": page,
         "page_size": page_size,
     }

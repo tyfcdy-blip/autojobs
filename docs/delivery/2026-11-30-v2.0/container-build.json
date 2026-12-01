@@ -1,0 +1,7 @@
+{
+  "image": "autojobs-server:2.0.0-local-mcp",
+  "image_id": "sha256:59fd526c5bd194f850afb3d1ec84c78e1572b33bf9dcd3aeab704b70f79d78f7",
+  "source_files": 47,
+  "mismatches": [],
+  "exit_code": 0
+}

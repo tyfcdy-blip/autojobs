@@ -4,6 +4,7 @@ COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
 WORKDIR /app
 COPY packages/protocol /app/packages/protocol
+COPY apps/mcp /app/apps/mcp
 COPY apps/backend /app/apps/backend
 RUN uv sync --project apps/backend --locked --no-dev --no-editable
 

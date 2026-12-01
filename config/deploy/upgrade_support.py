@@ -20,6 +20,8 @@ from install_container import BootstrapError, clean_environment, plain_path
 
 DOCKER = ["docker", "--host=unix:///var/run/docker.sock"]
 SERVICES = ("autojobs-api", "autojobs-control")
+SOURCE_REVISION = "0002_platform"
+TARGET_REVISION = "0004_account_ownership"
 SNAPSHOT_KEYS = (
     "snapshot_version",
     "identity",
@@ -416,6 +418,23 @@ def unchanged(records: Dict[str, str]) -> None:
 def probe(
     command: List[str], source: bytes, validate: bool = False, *, expected_image: str
 ) -> Dict[str, Any]:
+    output = image_python(
+        command, source, expected_image, ["--validate"] if validate else []
+    )
+    result = json.loads(output)
+    if result.get("ok") is not True or any(key not in result for key in SNAPSHOT_KEYS):
+        raise UpgradeError("数据库只读兼容检查未通过。")
+    return result
+
+
+def image_python(
+    command: List[str],
+    source: bytes,
+    expected_image: str,
+    arguments: Optional[List[str]] = None,
+    run_options: Optional[List[str]] = None,
+) -> str:
+    """在已核验镜像中执行固定入口；不会采用可漂移标签启动临时容器。"""
     configuration = json.loads(run(command + ["config", "--format", "json"]))
     definition = configuration["services"]["autojobs-api"]
     if (
@@ -449,26 +468,82 @@ def probe(
                 "--rm",
                 "-T",
                 "--no-deps",
+            ]
+            + (run_options or [])
+            + [
                 "--entrypoint",
                 "python",
                 "autojobs-api",
                 "-",
             ]
-            + (["--validate"] if validate else []),
+            + (arguments or []),
             input_bytes=source,
             timeout=600,
         )
-    result = json.loads(output)
-    if result.get("ok") is not True or any(key not in result for key in SNAPSHOT_KEYS):
-        raise UpgradeError("数据库只读兼容检查未通过。")
-    return result
+    return output
+
+
+def stop_migration(operation_id: str, expected_image: str) -> None:
+    """宿主命令中断不代表容器退出；恢复前确认本事务迁移进程已停止。"""
+    if not re.fullmatch(r"[a-f0-9]{32}", operation_id):
+        raise UpgradeError("迁移操作身份无效。")
+    name = "autojobs-migration-" + operation_id
+    ids = run(
+        DOCKER
+        + ["container", "ls", "--all", "--quiet", "--filter", "name=^/" + name + "$"]
+    ).split()
+    if not ids:
+        return
+    if len(ids) != 1:
+        raise UpgradeError("迁移容器身份不唯一，未操作未知容器。")
+    current = inspect(ids[0])
+    if (
+        current["Image"] != expected_image
+        or current["Config"].get("Labels", {}).get("com.autojobs.upgrade.transaction")
+        != operation_id
+    ):
+        raise UpgradeError("迁移容器身份不匹配，未操作未知容器。")
+    run(DOCKER + ["container", "rm", "--force", ids[0]], timeout=90)
+
+
+def migrate(
+    command: List[str],
+    expected_image: str,
+    operation_id: str,
+    source: bytes,
+    frozen: Dict[str, Any],
+) -> None:
+    stop_migration(operation_id, expected_image)
+    expected = {
+        key: frozen[key]
+        for key in ("identity", "settings_sha256", "environment_sha256")
+    }
+    try:
+        image_python(
+            command,
+            source,
+            expected_image,
+            arguments=["--migrate", json.dumps(expected, sort_keys=True)],
+            run_options=[
+                "--name",
+                "autojobs-migration-" + operation_id,
+                "--label",
+                "com.autojobs.upgrade.transaction=" + operation_id,
+            ],
+        )
+    finally:
+        stop_migration(operation_id, expected_image)
 
 
 def same_snapshot(before: Dict[str, Any], after: Dict[str, Any]) -> bool:
     return all(before.get(key) == after.get(key) for key in SNAPSHOT_KEYS)
 
 
-def identity(snapshot: Dict[str, Any], installation_id: str) -> None:
+def identity(
+    snapshot: Dict[str, Any],
+    installation_id: str,
+    expected_revision: str = SOURCE_REVISION,
+) -> None:
     if snapshot["identity"] != {
         "database": "autojobs",
         "user": "autojobs",
@@ -476,8 +551,8 @@ def identity(snapshot: Dict[str, Any], installation_id: str) -> None:
         "comment": "autojobs-install:" + installation_id,
     }:
         raise UpgradeError("数据库身份与本次AutoJobs安装不一致。")
-    if snapshot["revision"] != ["0002_platform"]:
-        raise UpgradeError("数据库迁移版本不是当前兼容版本；升级器不会执行迁移。")
+    if snapshot["revision"] != [expected_revision]:
+        raise UpgradeError("数据库迁移版本与本次升级阶段不一致。")
 
 
 def backup_files(

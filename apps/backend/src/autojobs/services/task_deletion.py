@@ -8,14 +8,16 @@ from sqlalchemy.orm import Session
 from autojobs.errors import ServiceError
 from autojobs.persistence.models import User
 from autojobs.persistence.operations import Run, Task
+from autojobs.services.access import Actor, require_task_access
 from autojobs.services.auth import audit
 from autojobs.services.runs import ACTIVE
 
 
-def delete_task(db: Session, task_id: str, user: User, now: datetime) -> None:
+def delete_task(db: Session, task_id: str, user: User | Actor, now: datetime) -> None:
     task = db.scalar(select(Task).where(Task.id == task_id).with_for_update())
     if task is None:
         raise ServiceError(404, "TASK_NOT_FOUND", "任务不存在。")
+    require_task_access(task, user)
     if task.configuration.get("_deleted_at"):
         db.commit()
         return

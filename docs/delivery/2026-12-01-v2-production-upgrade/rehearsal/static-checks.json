@@ -1,0 +1,37 @@
+[
+  {
+    "arguments": [
+      "D:\\codex\\autojobs\\apps\\backend\\.venv\\Scripts\\python.exe",
+      "-m",
+      "ruff",
+      "check",
+      "tests/integration/verify_v2_upgrade.py"
+    ],
+    "exit_code": 0,
+    "stdout": "All checks passed!\n",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "D:\\codex\\autojobs\\apps\\backend\\.venv\\Scripts\\python.exe",
+      "-m",
+      "py_compile",
+      "tests/integration/verify_v2_upgrade.py"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "git",
+      "diff",
+      "--check",
+      "--",
+      "tests/integration/verify_v2_upgrade.py"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]
