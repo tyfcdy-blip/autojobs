@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from autojobs.api.models import EmptyRequest, LoginRequest, PairingRequest
 from autojobs.persistence.models import Device, User
-from autojobs.services import auth, devices
+from autojobs.services import auth, devices, mcp_tokens
+from autojobs.services.access import Actor, as_actor, require_platform
 from autojobs.settings import Settings
 
 router = APIRouter(prefix="/api")
@@ -40,24 +41,48 @@ def instant(request: Request) -> datetime:
     return request.app.state.clock()
 
 
-def admin(request: Request, db: DatabaseSession) -> User:
-    return auth.authenticate(db, request.cookies.get(auth.COOKIE_NAME), instant(request))
+def admin(request: Request, db: DatabaseSession) -> Actor:
+    principal = request.scope.get(mcp_tokens.SCOPE_KEY)
+    if type(principal) is mcp_tokens.McpPrincipal:
+        required = mcp_tokens.required_scope(request.method, request.url.path.removeprefix("/api"))
+        record, user = mcp_tokens.authenticate(db, principal, instant(request), required)
+        return Actor(user, mcp_tokens.data_scope(record), record.id)
+    # 账号变更在独占管理锁内重验会话，避免两个管理员互改时共享行锁升级死锁。
+    management_write = request.url.path.startswith("/api/accounts") and request.method != "GET"
+    return as_actor(auth.authenticate(db, request.cookies.get(auth.COOKIE_NAME), instant(request),
+                                     lock=not management_write))
 
 
-Admin = Annotated[User, Depends(admin)]
+Admin = Annotated[Actor, Depends(admin)]
 
 
-def write_admin(request: Request, user: Admin) -> User:
+def write_admin(request: Request, user: Admin) -> Actor:
+    if type(request.scope.get(mcp_tokens.SCOPE_KEY)) is mcp_tokens.McpPrincipal:
+        return user
     auth.require_csrf(request.cookies[auth.COOKIE_NAME], request.headers.get("X-CSRF-Token"))
     return user
 
 
-WriteAdmin = Annotated[User, Depends(write_admin)]
+WriteAdmin = Annotated[Actor, Depends(write_admin)]
 
 
-def session_response(user: User, token: str) -> dict[str, Any]:
+def platform_admin(user: Admin) -> Actor:
+    require_platform(user)
+    return user
+
+
+def write_platform_admin(user: WriteAdmin) -> Actor:
+    require_platform(user)
+    return user
+
+
+PlatformAdmin = Annotated[Actor, Depends(platform_admin)]
+WritePlatformAdmin = Annotated[Actor, Depends(write_platform_admin)]
+
+
+def session_response(user: User | Actor, token: str) -> dict[str, Any]:
     return {
-        "user": {"id": user.id, "username": user.username, "role": "admin"},
+        "user": {"id": user.id, "username": user.username, "role": user.role},
         "csrf_token": auth.csrf_for(token),
     }
 
@@ -95,7 +120,7 @@ def current_session(request: Request, user: Admin) -> dict[str, Any]:
 
 @router.post("/auth/logout", status_code=204)
 def logout(body: EmptyRequest, request: Request, db: DatabaseSession, user: WriteAdmin) -> Response:
-    auth.logout(db, user, request.cookies[auth.COOKIE_NAME], instant(request))
+    auth.logout(db, user.user, request.cookies[auth.COOKIE_NAME], instant(request))
     response = Response(status_code=204)
     response.delete_cookie(
         auth.COOKIE_NAME,
@@ -114,7 +139,7 @@ def overview(request: Request, db: DatabaseSession, user: Admin) -> dict[str, in
 
 @router.post("/devices/pairing-codes", status_code=201)
 def pairing_code(
-    body: PairingRequest, request: Request, db: DatabaseSession, user: WriteAdmin
+    body: PairingRequest, request: Request, db: DatabaseSession, user: WritePlatformAdmin
 ) -> dict[str, Any]:
     return devices.pairing_code(db, user, body.name, settings(request), instant(request))
 
@@ -137,7 +162,7 @@ def list_devices(
         .limit(page_size)
     ).all()
     return {
-        "items": [devices.summary(device, config, now) for device in records],
+        "items": devices.summaries_for_actor(db, list(records), config, now, user),
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -150,12 +175,13 @@ def list_devices(
 def device_detail(
     device_id: DeviceId, request: Request, db: DatabaseSession, user: Admin
 ) -> dict[str, Any]:
-    return devices.summary(devices.get_device(db, device_id), settings(request), instant(request))
+    return devices.summary_for_actor(db, devices.get_device(db, device_id), settings(request),
+                                     instant(request), user)
 
 
 @router.post("/devices/{device_id}/revoke")
 def revoke(
-    device_id: DeviceId, body: EmptyRequest, request: Request, db: DatabaseSession, user: WriteAdmin
+    device_id: DeviceId, body: EmptyRequest, request: Request, db: DatabaseSession, user: WritePlatformAdmin
 ) -> dict[str, Any]:
     now = instant(request)
     return devices.summary(devices.revoke(db, device_id, user, now), settings(request), now)

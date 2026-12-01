@@ -51,7 +51,7 @@ describe('列表与详情导航', () => {
   });
   it('通知机器人与发送记录切换显示，发送记录保留页码', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.endsWith('/channels') ? { items: [channel] } : { ...paged([]), total: 41 })));
-    const wrapper = mount(NotificationsPage, { attachTo: document.body, props: { api: api() } }); await flushPromises(); expect(wrapper.find('.channel-list').exists()).toBe(true); expect(wrapper.find('.pagination').exists()).toBe(false);
+    const wrapper = mount(NotificationsPage, { attachTo: document.body, props: { api: api(), canManage: true } }); await flushPromises(); expect(wrapper.find('.channel-list').exists()).toBe(true); expect(wrapper.find('.pagination').exists()).toBe(false);
     await button(wrapper, '发送记录').trigger('click'); await button(wrapper, '下一页').trigger('click'); await flushPromises(); expect(wrapper.find('.channel-list').exists()).toBe(false);
     await button(wrapper, '机器人配置').trigger('click'); await button(wrapper, '发送记录').trigger('click'); expect(wrapper.text()).toContain('第 2 / 3 页');
   });

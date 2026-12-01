@@ -1,18 +1,28 @@
 # autojobs 自动化脚本控制中台
 
-企业内部自动化脚本控制中台，现已实现任务上传分发、每日定时、同机串行队列、远程运行与停止、设备状态、环境检查与独立虚拟环境准备、结果日志和钉钉通知。网页包含总览、任务管理、执行电脑、运行记录、环境管理、通知中心。当前交付为 Windows 11 本地试点版本，最终业务验收由用户执行。
+2.0.1 新增钉钉渠道离线提醒等待时间（默认5分钟，恢复连接则静默）及渠道删除，见[使用说明](docs/runbooks/v2.0.1-notifications.md)。实际开发和验证状态见[交付记录](docs/delivery/2026-12-01-v2.0.1/report.md)，不表示生产已更新。
+
+2.0.1 保留配置更新包支持从现有1.1或2.0更新，见[服务器命令](docs/runbooks/v2.0.1-production-upgrade.md)和[发布验证记录](docs/delivery/2026-12-01-v2.0.1-release/report.md)。GitHub当前交付分支为`codex/v2.0`，累计包含2.0与2.0.1；历史交付记录中的“未提交”是当时状态，实际推送以本轮最终回执及远端为准。
+
+企业内部自动化脚本控制中台，现已实现任务上传分发、每日/Cron定时、同机串行队列、远程运行与停止、设备状态、环境管理、结果日志和钉钉通知。网页包含总览、任务管理、执行电脑、运行记录、环境管理、通知中心。2026-11-30已收到1.1中台生产升级完成回执；现场执行端更新和最终业务验收另行进行。
 
 ## 运行当前版本
 
-交给维护人员的完整说明：[AutoJobs 中台操作手册](docs/runbooks/autojobs-operator-manual.md)。覆盖云端执行电脑接入、脚本上传、参数与输出目录、定时、运行记录、钉钉、巡检和排错，可将该 Markdown 文件单独转发；按 2026-11-23 当前实现编写。
+2.0 开发新增远程 MCP 与授权令牌：中台“**MCP 接入**”页面生成、查看和撤销令牌，使用者通过 Skill 完成脚本上传、环境检查、运行、参数与每日/Cron定时。已增加“**账号管理**”和账号级任务归属：个人令牌只维护本人账号任务，平台管理员令牌管理全平台，管理员可选择个人/平台只读。见 [账号与令牌说明](docs/runbooks/accounts-and-tokens.md)、[2.0 使用说明](docs/runbooks/v2.0-mcp.md)、[MCP 架构与权限](docs/architecture/mcp-v2.md)。生产回执仍为 1.1；2.0 需要新增令牌、账号归属迁移和 MCP 代理配置，不可直接套用 1.1 的无迁移升级包。
 
-共享服务器部署已适配 `https://ai.muyaju.net/autojobs/`，使用现有 Nginx/PostgreSQL、独立数据库和 AutoJobs 容器。安装顺序见 [共享部署说明](config/deploy/SHARED_DEPLOY.md)，本地实测、部署包校验及现场未验证项见 [2026-11-23 交付记录](docs/delivery/2026-11-23-shared-server/report.json)。云端实际安装尚未执行；执行端使用 0.4.0 云端包，在新目录重新配对。
+2026-12-01 已完成2.0专用升级包及隔离的正常升级、迁移故障恢复、错库拒绝演练；生产尚待操作者执行。见 [服务器升级步骤](docs/runbooks/v2.0-production-upgrade.md) 和 [升级交付与测试证据](docs/delivery/2026-12-01-v2-production-upgrade/report.md)。原安装目录、账号、配对、任务定时及钉钉配置沿用。
+
+2026-12-01 已启动本地2.0并准备7个演示任务，另新增两个普通成员和3个个人归属示例：[本地体验与测试数据](docs/runbooks/v2.0-local-acceptance.md)。网页入口 `http://127.0.0.1:5173/`，原本地账号沿用；包含一个已开启的每小时安全汇总计划，可在任务管理暂停。
+
+交给维护人员的完整说明：[AutoJobs 中台操作手册](docs/runbooks/autojobs中台完整操作手册.md)。覆盖云端执行电脑接入、脚本上传、参数与输出目录、定时、运行记录、钉钉、巡检和排错，可将该 Markdown 文件单独转发；已更新至 1.1 实现；云端是否升级以实际部署为准。
+
+共享服务器位于 `https://ai.muyaju.net/autojobs/`，复用现有 Nginx/PostgreSQL、独立数据库和 AutoJobs 容器。1.1使用r5保留配置升级包，现场状态为`complete`，公网首页与发布包一致，详见 [2026-11-30生产回执](docs/delivery/2026-11-30-v1.1-production/README.md)。既有执行端保持原安装、配置和配对，不用新目录重新配对替代升级；执行端侧的心跳容错及完整共享环境准备仍需单独更新。全新实例见 [共享部署说明](config/deploy/SHARED_DEPLOY.md)，旧 [2026-11-23交付记录](docs/delivery/2026-11-23-shared-server/report.json) 保留当时验证范围。
 
 定时入口与参数优化：总览点击“已开启定时”，或进入“任务管理 → 定时任务”，可查看每日时间、下一次计划、执行电脑并直接启停/编辑。列表与详情分层显示；任务支持默认参数与本轮覆盖，路径填写执行电脑的绝对路径。使用说明见 [参数与路径示例](examples/parameters/README.md)，验证及执行端升级说明见 [本轮交付记录](docs/delivery/2026-11-20-usability-parameters/report.md)。
 
 局域网双机试点请看 [解压安装与联调操作](docs/runbooks/lan-pilot.md)：本机中台提供 HTTPS 设备入口，另一台电脑通过离线执行端包配对；附网页操作、Excel 合并和异常通知示例。实际验证记录见 [局域网交付报告](docs/delivery/2026-11-20-lan-pilot/report.md)。
 
-从 [完整本地运行与验收手册](docs/runbooks/platform-local-acceptance.md) 启动数据库、API、控制进程、网页和执行端。详细命令见 [中台 API](apps/backend/README.md)、[中台网页](apps/frontend/README.md) 和 [Windows 执行端](apps/agent/README.md)。用户已将本轮试点指定为当前 Windows 11 电脑；没有进行云端生产部署或真实业务系统验收。
+本地开发从 [完整本地运行与验收手册](docs/runbooks/platform-local-acceptance.md) 启动数据库、API、控制进程、网页和执行端。详细命令见 [中台 API](apps/backend/README.md)、[中台网页](apps/frontend/README.md) 和 [Windows 执行端](apps/agent/README.md)。早期试点使用Windows 11；这部分历史本地证据不代替当前生产业务验收。
 
 本轮范围与结果见 [完整平台交付记录](docs/delivery/2026-11-20-platform-completion/report.md)。关闭网页或本机窗口不会停止独立 worker；结果通过独立事件补传，心跳不替代业务成功。当前未安装登录后自启动或托盘组件，重启电脑后按手册启动。原 [M0](docs/delivery/2026-11-19-agent-m0/report.md)、[M1A](docs/delivery/2026-11-20-m1a-device-monitoring/report.md) 记录保留当时事实。
 
@@ -47,6 +57,18 @@ Windows 使用 PowerShell **7.3 或以上版本**时，也可使用以下入口�
 
 本项目现已初始化 Git，主分支为 `main`，远程仓库为 [tyfcdy-blip/autojobs](https://github.com/tyfcdy-blip/autojobs)。首次导入保留 GitHub 已有初始提交；历史交付记录中“尚无 Git”描述的是当时状态。初始化脚本仍不自动执行 Git 操作。如果 PowerShell 策略限制脚本运行，直接使用 Python 入口，不必更改系统策略。
 
+## 项目同步与 1.1
+
+旧版源代码已归档到 GitHub 的 `codex/v1.0-baseline-20261128`，基准 `d8c2458`。1.1 已推送至 `codex/v1.1`，提交 `b75e99f`；2.0 在独立 `codex/v2.0` 开发。1.1 升级边界见 [版本说明](docs/runbooks/v1.1-upgrade.md)，验证证据见 [交付记录](docs/delivery/2026-11-28-v1.1/report.md)。1.1 已有生产实例使用 [保留全部配置升级说明](config/deploy/UPGRADE.md)，升级验证和最终产物见 [生产升级记录](docs/delivery/2026-11-28-v1.1/production-upgrade-report.md)，不要重新运行全新安装入口。
+
+Windows 上可用以下同步入口。每次读取当前系统代理，不写死端口，不修改全局配置，使用官方 GitHub 仓库与既有凭据管理器：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/github_sync.ps1 -Action check
+```
+
+需要拉取远端信息时把 `check` 改为 `fetch`；明确要推送当前分支时改为 `push`。它不自动提交或合并。代理软件仍需运行；PAC 自动代理脚本需先改用代理软件的 HTTP 系统代理。
+
 ## 目录地图
 
 ```text
@@ -62,6 +84,7 @@ autojobs/
 ├── apps/
 │   ├── backend/              FastAPI 认证/设备服务、PostgreSQL 迁移与测试
 │   ├── frontend/             Vue 中台登录、设备页面、组件及浏览器测试
+│   ├── mcp/                  2.0 MCP 工具、资源与协议测试，由后端托管远程入口
 │   ├── jobs/                 独立批处理预留，当前未启用
 │   └── agent/                Windows 执行端、可选心跳、只读窗口与测试
 ├── packages/protocol/        后端与执行端共用的设备通信协议

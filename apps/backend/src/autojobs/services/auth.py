@@ -41,23 +41,38 @@ def audit(
     db.add(AuditEvent(occurred_at=now, actor_id=actor_id, action=action, target_id=target_id))
 
 
-def create_admin(db: Session, username: str, password: str, now: datetime) -> User:
+def validate_account_password(username: str, password: str) -> None:
     try:
         password.encode("utf-8")
     except UnicodeEncodeError:
         raise ServiceError(422, "INVALID_ACCOUNT", "密码必须是有效 UTF-8 文本。") from None
     if not re.fullmatch(r"[a-z][a-z0-9_.-]{2,31}", username) or not 12 <= len(password) <= 128:
         raise ServiceError(422, "INVALID_ACCOUNT", "账号格式无效或密码长度不在12–128字符之间。")
-    user = User(username=username, password_hash=PASSWORD_HASHER.hash(password), created_at=now)
+
+
+def create_account(
+    db: Session, username: str, password: str, now: datetime, *, role: str = "member",
+    actor_id: str | None = None,
+) -> User:
+    validate_account_password(username, password)
+    if role not in {"admin", "member"}:
+        raise ServiceError(422, "INVALID_ACCOUNT", "账号角色无效。")
+    user = User(username=username, password_hash=PASSWORD_HASHER.hash(password), created_at=now,
+                role=role, is_active=True)
     db.add(user)
     try:
         db.flush()
-        audit(db, now, "admin_created", actor_id=user.id, target_id=user.id)
+        audit(db, now, "admin_created" if role == "admin" else "account_created",
+              actor_id=actor_id or user.id, target_id=user.id)
         db.commit()
     except IntegrityError:
         db.rollback()
         raise ServiceError(409, "ACCOUNT_EXISTS", "账号已存在。") from None
     return user
+
+
+def create_admin(db: Session, username: str, password: str, now: datetime) -> User:
+    return create_account(db, username, password, now, role="admin")
 
 
 def login(
@@ -83,13 +98,14 @@ def login(
         db.rollback()
         raise ServiceError(429, "LOGIN_LIMITED", "登录尝试过于频繁，请稍后重试。")
     bucket.attempts += 1
-    user = db.execute(select(User).where(User.username == username)).scalar_one_or_none()
+    user = db.execute(select(User).where(User.username == username)
+                      .with_for_update(read=True)).scalar_one_or_none()
     valid: bool
     try:
         valid = PASSWORD_HASHER.verify(user.password_hash if user else DUMMY_HASH, password)
     except (VerificationError, InvalidHashError):
         valid = False
-    if user is None or not valid:
+    if user is None or not valid or not user.is_active:
         audit(db, now, "login_failed")
         db.commit()
         raise ServiceError(401, "LOGIN_FAILED", "账号或密码不正确。")
@@ -112,20 +128,33 @@ def login(
     return user, token
 
 
-def authenticate(db: Session, token: str | None, now: datetime) -> User:
+def authenticate(db: Session, token: str | None, now: datetime, *, lock: bool = True) -> User:
     if not token or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         raise ServiceError(401, "SESSION_REQUIRED", "请登录后继续。")
-    result = db.execute(
-        select(User)
+    query = (select(User)
         .join(LoginSession)
         .where(
             LoginSession.token_hash == digest(token),
             LoginSession.revoked_at.is_(None),
             LoginSession.expires_at > now,
+            User.is_active.is_(True),
         )
-    ).scalar_one_or_none()
+    )
+    if lock:
+        query = query.with_for_update(read=True, of=User)
+    result = db.execute(query.execution_options(populate_existing=True)).scalar_one_or_none()
     if result is None:
         raise ServiceError(401, "SESSION_REQUIRED", "登录已失效，请重新登录。")
+    if lock:
+        # READ COMMITTED下JOIN查询等待用户锁后，PostgreSQL可能只重验用户行，
+        # 仍使用语句开始时的会话快照。必须在取得用户锁后用新语句检查撤销状态，
+        # 防止密码重置/角色变更已提交，而等待中的旧Cookie仍被放行。
+        current_session = db.scalar(select(LoginSession.token_hash).where(
+            LoginSession.token_hash == digest(token), LoginSession.user_id == result.id,
+            LoginSession.revoked_at.is_(None), LoginSession.expires_at > now,
+        ))
+        if current_session is None:
+            raise ServiceError(401, "SESSION_REQUIRED", "登录已失效，请重新登录。")
     return result
 
 

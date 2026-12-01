@@ -1,0 +1,54 @@
+{
+  "accounts": {
+    "demo_alice": {
+      "id": "3f32c7d1-4397-4ffc-8e2f-30b7065cadf8",
+      "role": "member"
+    },
+    "demo_bob": {
+      "id": "f96ec722-9285-421e-b779-204f0f25c43b",
+      "role": "member"
+    }
+  },
+  "tasks": {
+    "alice_web": {
+      "id": "e6a79d02-18f0-4f67-942a-d603f9a63465",
+      "name": "个人演示·A网页创建",
+      "created_by": "3f32c7d1-4397-4ffc-8e2f-30b7065cadf8"
+    },
+    "bob_web": {
+      "id": "f9646fd8-35b4-4242-82fb-2eb7e57f2929",
+      "name": "个人演示·B网页创建",
+      "created_by": "f96ec722-9285-421e-b779-204f0f25c43b"
+    },
+    "alice_mcp": {
+      "id": "dbbe4094-a159-4483-b959-709049ffedcc",
+      "name": "个人演示·A令牌创建",
+      "created_by": "3f32c7d1-4397-4ffc-8e2f-30b7065cadf8"
+    }
+  },
+  "checks": {
+    "alice_tasks": 2,
+    "bob_tasks": 1,
+    "foreign_task_denied": true,
+    "member_accounts_denied": true,
+    "member_admin_token_denied": true,
+    "test_token_revoked": true
+  },
+  "run": {
+    "id": "7dcdd96f-9b76-4c04-842f-3ceccf5c5174",
+    "task_id": "dbbe4094-a159-4483-b959-709049ffedcc",
+    "state": "succeeded",
+    "result": {
+      "error": null,
+      "result": {
+        "rows": 3,
+        "python": "D:\\codex\\autojobs\\data\\tmp\\acceptance-base-environment\\Scripts\\python.exe",
+        "quantity": 10
+      },
+      "run_id": "7dcdd96f-9b76-4c04-842f-3ceccf5c5174",
+      "status": "success",
+      "message": "示例表格处理完成",
+      "protocol_version": "0.1"
+    }
+  }
+}

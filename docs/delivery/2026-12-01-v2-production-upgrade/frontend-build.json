@@ -1,0 +1,35 @@
+{
+  "source": "本轮实际工具输出记录；非CI结果",
+  "commands": [
+    {
+      "command": "pnpm --dir apps/frontend typecheck",
+      "exit_code": 0
+    },
+    {
+      "command": "pnpm --dir apps/frontend test",
+      "exit_code": 0,
+      "test_files": 14,
+      "passed": 162,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "VITE_BASE_PATH=/autojobs/ pnpm --dir apps/frontend build",
+      "exit_code": 0
+    }
+  ],
+  "files": {
+    "index.html": {
+      "sha256": "5ab8555a0eea0ff5a829450fb91a870c8fa28a15fe81ab0e7db1f675bf7e55ff",
+      "bytes": 479
+    },
+    "assets/index-p09onqIM.css": {
+      "sha256": "62915dda6d5af3023caa7bca38244baebb31254d216ef920a91d4df33672addb",
+      "bytes": 15935
+    },
+    "assets/index-VkDrwSWs.js": {
+      "sha256": "9b4336d5a14efaeaf9e4f4a816dc807ebd69b75638fa06600f3ad5aa526102aa",
+      "bytes": 178866
+    }
+  }
+}

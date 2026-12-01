@@ -77,7 +77,7 @@ describe('运行与通知', () => {
     const fetch = vi.fn().mockResolvedValue(response(channel)); vi.stubGlobal('fetch', fetch);
     const wrapper = mount(ChannelEditor, { props: { api: api(), channel } });
     expect((wrapper.get('#channel-webhook').element as HTMLInputElement).value).toBe(''); expect(wrapper.get('#channel-webhook').attributes('type')).toBe('password');
-    await wrapper.get('form').trigger('submit'); await flushPromises(); expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ name: channel.name, enabled: true });
+    await wrapper.get('form').trigger('submit'); await flushPromises(); expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ name: channel.name, enabled: true, offline_delay_seconds: 300 });
     await wrapper.findAll('input[type="checkbox"]')[0]!.setValue(true); await wrapper.get('form').trigger('submit'); await flushPromises(); expect(JSON.parse(fetch.mock.calls[1]![1].body).secret).toBe(''); wrapper.unmount();
   });
   it('新机器人拒绝任意地址且不提交', async () => {
@@ -86,7 +86,7 @@ describe('运行与通知', () => {
   });
   it('测试通知只显示加入队列，不冒充已送达', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.endsWith('/test') ? { id: 'delivery', state: 'pending' } : url.endsWith('/channels') ? { items: [channel] } : paged([]))));
-    const wrapper = mount(NotificationsPage, { props: { api: api() } }); await flushPromises(); await wrapper.findAll('button').find(button => button.text() === '发送测试通知')!.trigger('click'); await flushPromises(); expect(wrapper.get('[role="status"]').text()).toContain('加入发送队列'); wrapper.unmount();
+    const wrapper = mount(NotificationsPage, { props: { api: api(), canManage: true } }); await flushPromises(); await wrapper.findAll('button').find(button => button.text() === '发送测试通知')!.trigger('click'); await flushPromises(); expect(wrapper.get('[role="status"]').text()).toContain('加入发送队列'); wrapper.unmount();
   });
   it('环境检查展示缺项及实际解释器，未知缺项不假定就绪', () => {
     const wrapper = mount(EnvironmentReport, { props: { environment: { state: 'failed', prepared_python: null, report: { checks: [{ component: 'package:missing', ready: false, message: '缺少声明的包' }] } } } });

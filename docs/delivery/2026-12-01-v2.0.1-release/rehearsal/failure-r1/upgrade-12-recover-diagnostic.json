@@ -1,0 +1,39 @@
+{
+  "phase": "recovery_blocked",
+  "has_frozen": true,
+  "has_guards": true,
+  "candidate_fault_consumed": true,
+  "heartbeat_fault_consumed": true,
+  "exceptions": [
+    {
+      "file": "upgrade_server.py",
+      "function": "restore_program",
+      "line": 367,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "main",
+      "line": 928,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "locks",
+      "line": 113,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "<module>",
+      "line": 938,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "<module>",
+      "line": 941,
+      "exception": "SystemExit"
+    }
+  ]
+}

@@ -12,13 +12,16 @@ from sqlalchemy.orm import Session
 
 from autojobs.errors import ServiceError
 from autojobs.persistence.models import Device, PairingCode, User
+from autojobs.persistence.operations import Run
+from autojobs.services.access import Actor, as_actor, require_platform, run_visible
 from autojobs.services.auth import audit, digest
 from autojobs.settings import Settings
 
 
 def pairing_code(
-    db: Session, user: User, name: str, settings: Settings, now: datetime
+    db: Session, user: User | Actor, name: str, settings: Settings, now: datetime
 ) -> dict[str, Any]:
+    require_platform(user)
     code = secrets.token_urlsafe(32)
     expires = now + timedelta(seconds=settings.pairing_seconds)
     db.add(PairingCode(code_hash=digest(code), name=name, created_by=user.id, expires_at=expires))
@@ -144,13 +147,42 @@ def get_device(db: Session, device_id: str, *, lock: bool = False) -> Device:
     return device
 
 
-def revoke(db: Session, device_id: str, user: User, now: datetime) -> Device:
+def revoke(db: Session, device_id: str, user: User | Actor, now: datetime) -> Device:
+    require_platform(user)
     device = get_device(db, device_id, lock=True)
     if device.revoked_at is None:
         device.revoked_at = now
         audit(db, now, "device_revoked", actor_id=user.id, target_id=device.id)
         db.commit()
     return device
+
+
+def summaries_for_actor(
+    db: Session, records: list[Device], settings: Settings, now: datetime, actor: User | Actor,
+) -> list[dict[str, Any]]:
+    summaries = [summary(device, settings, now) for device in records]
+    if as_actor(actor).platform_access:
+        return summaries
+    active_ids = {
+        device.last_active_run.get("run_id") for device in records if device.last_active_run
+    }
+    permitted = {
+        run_id: task_id for run_id, task_id in db.execute(select(Run.id, Run.task_id).where(
+            Run.id.in_(active_ids), run_visible(actor)
+        )).all()
+    } if active_ids else {}
+    for projection in summaries:
+        activity = projection["last_active_run"]
+        if activity and permitted.get(activity.get("run_id")) != activity.get("task_id"):
+            # 共用执行机仍展示忙碌；活动ID、任务名和诊断内容不跨账号公开。
+            projection["last_active_run"] = None
+    return summaries
+
+
+def summary_for_actor(
+    db: Session, device: Device, settings: Settings, now: datetime, actor: User | Actor,
+) -> dict[str, Any]:
+    return summaries_for_actor(db, [device], settings, now, actor)[0]
 
 
 def overview(db: Session, settings: Settings, now: datetime) -> dict[str, int]:

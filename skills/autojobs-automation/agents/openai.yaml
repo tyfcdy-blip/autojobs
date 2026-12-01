@@ -1,0 +1,7 @@
+interface:
+  display_name: "AutoJobs 自动化交付"
+  short_description: "从业务需求编写 Python 脚本，测试后通过 MCP 部署到中台并配置自动执行"
+  default_prompt: "使用 $autojobs-automation 根据我的业务需求编写脚本，完成测试、部署到中台、设置定时并核验运行结果。"
+policy:
+  allow_implicit_invocation: true
+

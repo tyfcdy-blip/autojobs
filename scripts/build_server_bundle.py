@@ -31,6 +31,12 @@ DEPLOY_FILES = (
     "install_database.py",
     "install-container.sh",
     "install_container.py",
+    "upgrade.sh",
+    "upgrade_server.py",
+    "upgrade_support.py",
+    "upgrade_probe.py",
+    "upgrade_nginx.py",
+    "UPGRADE.md",
 )
 STATIC_EXTENSIONS = frozenset(
     {

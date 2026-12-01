@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "stdout": "升级状态：complete\n备份目录：/var/lib/docker/volumes/autojobs-install-check-e5ca974d6779-files/_data/release/.autojobs-upgrade/81905538ab0845ce9114c33e35e5eff4\n升级完成：数据库已迁移至2.0，原配置与全部旧数据投影一致，钉钉配置可解密；原定时已由新调度继续管理。\n备份目录：/var/lib/docker/volumes/autojobs-install-check-e5ca974d6779-files/_data/release/.autojobs-upgrade/ca1146adf30a4d6289071dae3f0b1090\n",
+  "stderr": ""
+}

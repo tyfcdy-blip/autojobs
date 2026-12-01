@@ -1,0 +1,56 @@
+{
+  "observed_at": "2026-11-28T08:42:18.765902+00:00",
+  "run_count": 13,
+  "states": {
+    "succeeded": 9,
+    "failed": 2,
+    "cancelled": 1,
+    "stopped": 1
+  },
+  "ui_check_count": 12,
+  "ui_result": "passed",
+  "ui_page_errors": [],
+  "visible_task_count": 13,
+  "all_schedules_paused": true,
+  "active_runs": {
+    "queued": 0,
+    "starting": 0,
+    "running": 0,
+    "stopping": 0,
+    "reconciling": 0
+  },
+  "notification_channels": 0,
+  "checks": {
+    "csv": {
+      "files": 2,
+      "rows": 4,
+      "quantity": 35,
+      "default_user_output_exists": false
+    },
+    "cron_enabled_preview": "2026-11-30T01:00:00Z",
+    "invalid_cron_status": 422,
+    "delete_active_status": 409,
+    "deleted_task_history_retained": true,
+    "checks_are_silent": true,
+    "remaining_active_runs": {
+      "queued": 0,
+      "starting": 0,
+      "running": 0,
+      "stopping": 0,
+      "reconciling": 0
+    }
+  },
+  "evidence_sha256": {
+    "data\\tmp\\v11-local-review\\seed.py": "130e8338154b402d43d0eee76def31aeb974cce404f2ad120859061470d4259a",
+    "data\\tmp\\v11-local-review\\ui-review.cjs": "50bff4c7f9d6ae5a7f1e7e524e8ee6daa44247e3ad1c86fe5d77b0d1cd458f12",
+    "data\\tmp\\v11-local-review\\evidence.json": "0bc83b9471abcf7c7993114cac67ba0dae9060f781b15bdf96a3e47508f31903",
+    "data\\tmp\\v11-local-review\\handoff-state.json": "b25a5e2063f3e6493de5077b87bc5fa66bf45092393db1ba84b9ef2d75c7ef22",
+    "data\\tmp\\v11-local-review\\ui-evidence-first-attempt.json": "8394e095bbf860b44a967ec588fe1e9a77af0a038b5d5aa6523a7cca6d82f388",
+    "data\\tmp\\v11-local-review\\ui-evidence.json": "a14a3ea3744c8539376f6145d711e428e4a5bb1cb88ca1fdbc97683c0a5379cc",
+    "data\\tmp\\v11-local-review\\outputs\\verified-merge.csv": "550b9d3863b588480ea6027b7a0fd2de04b806269db2277baf32d32738e7e652",
+    "data\\tmp\\v11-local-review\\通知排版预览.md": "ca6b5f6b8f82562d75252efd1d1479982f8ffddce77032f64d303ec147a75cd6",
+    "data\\tmp\\v11-local-review\\pydantic-demo-v1.zip": "796615d77b669412b535a70e38d8c81530e43df8296c3037c0e210eb9c32da0f",
+    "data\\tmp\\v11-local-review\\pydantic-demo-v2.zip": "3a22a202ddf5b6d36604029a9af5be511215b18755383c06209fa5f93086f4da",
+    "data\\tmp\\v11-local-review\\pydantic-demo-v3.zip": "0b3b565daf295e48e2b0539b9522a665d05426e72f2183ce546c45d90f57597b"
+  }
+}

@@ -1,0 +1,1472 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="11" skipped="0" tests="200" time="76.762" timestamp="2026-11-30T18:32:55.305135+08:00" hostname="JIE"><testcase classname="tests.test_auth" name="test_two_admin_accounts_and_cookie_session_logout" time="0.924" /><testcase classname="tests.test_auth" name="test_session_rotation_expiry_and_authorization_separation" time="0.386" /><testcase classname="tests.test_auth" name="test_origin_csrf_json_validation_and_secret_redaction" time="0.371" /><testcase classname="tests.test_auth" name="test_login_limit_database_persistence_and_window" time="0.335"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823C2F7E30&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823C311550&gt;
+clock = &lt;conftest.Clock object at 0x000002823C2F6B10&gt;
+
+    def test_login_limit_database_persistence_and_window(
+        client: TestClient, app: FastAPI, clock: Clock
+    ) -&gt; None:
+        app.state.settings.login_limit = 2
+        payload = {"username": "admin_one", "password": "incorrect"}
+        assert client.post("/api/auth/login", json=payload).status_code == 401
+        assert client.post("/api/auth/login", json=payload).status_code == 401
+&gt;       with TestClient(app, headers={"Origin": ORIGIN}) as second:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_auth.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823C0CBB90&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_auth" name="test_concurrent_login_attempts_cannot_bypass_limit" time="0.350"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">app = &lt;fastapi.applications.FastAPI object at 0x000002823C75A9F0&gt;
+
+    def test_concurrent_login_attempts_cannot_bypass_limit(app: FastAPI) -&gt; None:
+        app.state.settings.login_limit = 2
+    
+        def attempt(_: int) -&gt; int:
+            with TestClient(app, headers={"Origin": ORIGIN}) as requester:
+                return requester.post(
+                    "/api/auth/login", json={"username": "admin_one", "password": "wrong"}
+                ).status_code
+    
+        with ThreadPoolExecutor(max_workers=4) as executor:
+&gt;           statuses = list(executor.map(attempt, range(4)))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_auth.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:619: in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:317: in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_auth.py:103: in attempt
+    with TestClient(app, headers={"Origin": ORIGIN}) as requester:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823C2D7BF0&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_auth" name="test_surrogate_inputs_are_rejected_without_secret_echo" time="0.283" /><testcase classname="tests.test_auth" name="test_secure_cookie_on_https_by_default" time="0.277" /><testcase classname="tests.test_cli" name="test_cli_refuses_password_echo_fallback" time="0.003" /><testcase classname="tests.test_concurrency" name="test_duplicate_concurrent_heartbeats_return_identical_receipt" time="0.294"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823C1AA5A0&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823C798200&gt;
+
+    def test_duplicate_concurrent_heartbeats_return_identical_receipt(
+        client: TestClient, app: FastAPI
+    ) -&gt; None:
+        login(client)
+        device = pair(client)
+        headers = {"Authorization": "Bearer " + device["device_token"]}
+    
+        def send(_: int) -&gt; dict:
+            with TestClient(app) as agent:
+                response = agent.post("/api/agent/heartbeat", json=heartbeat_body(1), headers=headers)
+                assert response.status_code == 200
+                return response.json()
+    
+        with ThreadPoolExecutor(max_workers=4) as executor:
+&gt;           receipts = list(executor.map(send, range(4)))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_concurrency.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:619: in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:317: in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_concurrency.py:16: in send
+    with TestClient(app) as agent:
+         ^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823BF61460&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_concurrency" name="test_competing_same_sequence_cannot_both_change_state" time="0.317"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823C732210&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823C5BC680&gt;
+
+    def test_competing_same_sequence_cannot_both_change_state(client: TestClient, app: FastAPI) -&gt; None:
+        login(client)
+        device = pair(client)
+        headers = {"Authorization": "Bearer " + device["device_token"]}
+    
+        def send(worker: bool) -&gt; int:
+            with TestClient(app) as agent:
+                return agent.post(
+                    "/api/agent/heartbeat", json=heartbeat_body(1, worker=worker), headers=headers
+                ).status_code
+    
+        with ThreadPoolExecutor(max_workers=2) as executor:
+&gt;           statuses = list(executor.map(send, [True, False]))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_concurrency.py:39: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:619: in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:317: in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_concurrency.py:33: in send
+    with TestClient(app) as agent:
+         ^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823C5F2090&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_concurrency" name="test_revocation_racing_heartbeat_leaves_device_unauthorized" time="0.338"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823C5628A0&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823C7455E0&gt;
+
+    def test_revocation_racing_heartbeat_leaves_device_unauthorized(
+        client: TestClient, app: FastAPI
+    ) -&gt; None:
+        login(client)
+        device = pair(client)
+        headers = {"Authorization": "Bearer " + device["device_token"]}
+    
+        def send() -&gt; int:
+            with TestClient(app) as agent:
+                return agent.post(
+                    "/api/agent/heartbeat", json=heartbeat_body(1), headers=headers
+                ).status_code
+    
+        def revoke() -&gt; int:
+            with TestClient(
+                app,
+                base_url="http://127.0.0.1",
+                cookies=client.cookies,
+                headers={"Origin": ORIGIN, "X-CSRF-Token": client.headers["X-CSRF-Token"]},
+            ) as admin:
+                return admin.post(
+                    "/api/devices/" + device["device_id"] + "/revoke", json={}
+                ).status_code
+    
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            heartbeat_future = executor.submit(send)
+            revocation_future = executor.submit(revoke)
+&gt;           assert heartbeat_future.result() in {200, 401}
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_concurrency.py:70: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_concurrency.py:51: in send
+    with TestClient(app) as agent:
+         ^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823C7999D0&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_device_scale" name="test_1000_devices_keep_overview_and_pagination_bounded" time="0.985" /><testcase classname="tests.test_devices" name="test_pairing_hash_expiry_single_use_and_concurrent_consumption" time="0.411"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823C6C2900&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823C3A5790&gt;
+clock = &lt;conftest.Clock object at 0x000002823C101CA0&gt;
+
+    def test_pairing_hash_expiry_single_use_and_concurrent_consumption(
+        client: TestClient, app: FastAPI, clock: Clock
+    ) -&gt; None:
+        login(client)
+        code = client.post("/api/devices/pairing-codes", json={"name": "  执行电脑  "}).json()
+        assert code["device_name"] == "执行电脑"
+        with app.state.database.sessions() as db:
+            assert db.get(PairingCode, digest(code["code"])) is not None
+            assert db.get(PairingCode, code["code"]) is None
+        payload = {"pairing_code": code["code"], "machine": MACHINE}
+    
+        def register(_: int) -&gt; tuple[int, dict]:
+            with TestClient(app) as agent:
+                response = agent.post("/api/agent/register", json=payload)
+                return response.status_code, response.json()
+    
+        with ThreadPoolExecutor(max_workers=4) as executor:
+&gt;           results = list(executor.map(register, range(4)))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_devices.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:619: in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:317: in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_devices.py:24: in register
+    with TestClient(app) as agent:
+         ^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823C1F4AD0&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_devices" name="test_heartbeat_replay_conflict_disconnect_and_activity_retention" time="0.420" /><testcase classname="tests.test_devices" name="test_revocation_is_immediate_idempotent_and_omitted_from_lists" time="0.424" /><testcase classname="tests.test_devices" name="test_device_identity_no_arbitrary_targets_and_strict_protocol" time="0.415" /><testcase classname="tests.test_devices" name="test_pagination_validation_empty_and_reconciling_overview" time="0.473" /><testcase classname="tests.test_environment_reuse" name="test_environment_reuse_after_new_version_and_parameters" time="0.632" /><testcase classname="tests.test_environment_reuse" name="test_environment_reuse_invalidated_by_base_python_change" time="0.546" /><testcase classname="tests.test_environment_reuse" name="test_environment_reuse_for_queued_check_after_prepare" time="0.489" /><testcase classname="tests.test_environment_reuse" name="test_environment_reuse_late_old_prepare_preserves_binding_but_not_report" time="0.473" /><testcase classname="tests.test_environment_reuse" name="test_environment_reuse_late_check_cannot_mark_new_parameters_ready" time="0.589" /><testcase classname="tests.test_environment_reuse" name="test_environment_reuse_late_prepare_cannot_restore_different_base_python" time="0.455" /><testcase classname="tests.test_environment_reuse" name="test_environment_reuse_check_reconciling_is_silent" time="0.447" /><testcase classname="tests.test_mcp_tokens" name="test_create_list_revoke_and_secret_storage" time="0.389" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change0]" time="0.339" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change1]" time="0.412" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change2]" time="0.315" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change3]" time="0.338" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change4]" time="0.334" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change5]" time="0.334" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change6]" time="0.334" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change7]" time="0.430" /><testcase classname="tests.test_mcp_tokens" name="test_create_validation[change8]" time="0.364" /><testcase classname="tests.test_mcp_tokens" name="test_token_never_replaces_cookie_or_csrf" time="0.444" /><testcase classname="tests.test_mcp_tokens" name="test_readonly_session_and_scope_denial" time="0.445" /><testcase classname="tests.test_mcp_tokens" name="test_expiry_and_revocation_apply_on_next_request" time="0.393" /><testcase classname="tests.test_mcp_tokens" name="test_device_token_and_bad_origin_host_rejected" time="0.411" /><testcase classname="tests.test_mcp_tokens" name="test_operator_tasks_admin_devices" time="0.496" /><testcase classname="tests.test_mcp_tokens" name="test_unknown_and_pagination" time="0.375" /><testcase classname="tests.test_migrations" name="test_migration_matches_models_and_downgrade_reupgrade" time="0.259" /><testcase classname="tests.test_migrations" name="test_registration_rollback_on_database_constraint_failure" time="0.348" /><testcase classname="tests.test_migrations" name="test_restarted_application_recovers_sessions_device_sequence_and_receipt" time="0.436" /><testcase classname="tests.test_migrations" name="test_create_admin_rejects_duplicate_without_partial_audit" time="0.290" /><testcase classname="tests.test_migrations" name="test_database_timeouts_are_configured" time="0.108" /><testcase classname="tests.test_notifications_v11" name="test_markdown_summary_omits_protocol_and_escapes_business_text" time="0.001" /><testcase classname="tests.test_notifications_v11" name="test_markdown_has_utf8_byte_limit_and_old_notice_is_safe" time="0.001" /><testcase classname="tests.test_notifications_v11" name="test_all_check_outcomes_are_silent[succeeded]" time="0.491" /><testcase classname="tests.test_notifications_v11" name="test_all_check_outcomes_are_silent[failed]" time="0.548" /><testcase classname="tests.test_notifications_v11" name="test_all_check_outcomes_are_silent[queue_expired]" time="0.447" /><testcase classname="tests.test_notifications_v11" name="test_all_check_outcomes_are_silent[timed_out]" time="0.406" /><testcase classname="tests.test_notifications_v11" name="test_all_check_outcomes_are_silent[reconciling]" time="0.447" /><testcase classname="tests.test_notifications_v11" name="test_all_check_outcomes_are_silent[cancelled]" time="0.493" /><testcase classname="tests.test_notifications_v11" name="test_all_check_outcomes_are_silent[stopped]" time="0.420" /><testcase classname="tests.test_notifications_v11" name="test_offline_check_keeps_device_notice_without_check_notice" time="0.575" /><testcase classname="tests.test_notifications_v11" name="test_sender_posts_markdown_and_keeps_receipt_policy" time="0.454" /><testcase classname="tests.test_notifications_v11" name="test_pre_upgrade_check_notice_is_suppressed_without_network" time="0.429" /><testcase classname="tests.test_platform" name="test_upload_run_result_and_no_success_notice" time="0.469" /><testcase classname="tests.test_platform" name="test_task_validation[change0]" time="0.385" /><testcase classname="tests.test_platform" name="test_task_validation[change1]" time="0.553" /><testcase classname="tests.test_platform" name="test_task_validation[change2]" time="0.433" /><testcase classname="tests.test_platform" name="test_task_validation[change3]" time="0.415" /><testcase classname="tests.test_platform" name="test_task_validation[change4]" time="0.391" /><testcase classname="tests.test_platform" name="test_task_validation[change5]" time="0.408" /><testcase classname="tests.test_platform" name="test_task_validation[change6]" time="0.377" /><testcase classname="tests.test_platform" name="test_task_validation[change7]" time="0.380" /><testcase classname="tests.test_platform" name="test_version_immutable_and_run_snapshot" time="0.577" /><testcase classname="tests.test_platform" name="test_unsafe_zip_rejected[../evil.py]" time="0.416" /><testcase classname="tests.test_platform" name="test_unsafe_zip_rejected[C:/evil.py]" time="0.419" /><testcase classname="tests.test_platform" name="test_unsafe_zip_rejected[CON]" time="0.401" /><testcase classname="tests.test_platform" name="test_unsafe_zip_rejected[folder/../evil.py]" time="0.412" /><testcase classname="tests.test_platform" name="test_queue_cancel_stop_and_idempotency" time="0.559" /><testcase classname="tests.test_platform" name="test_cancel_before_authorization_cannot_start" time="0.655" /><testcase classname="tests.test_platform" name="test_device_cannot_get_other_task_or_events" time="0.471" /><testcase classname="tests.test_platform" name="test_online_authorized_run_never_expires_from_queue" time="0.530" /><testcase classname="tests.test_platform" name="test_invalid_success_and_late_event" time="0.530" /><testcase classname="tests.test_platform" name="test_environment_prepare_uses_independent_timeout_and_binds_version" time="0.580" /><testcase classname="tests.test_platform" name="test_prepared_environment_check_uses_managed_python" time="0.650" /><testcase classname="tests.test_platform" name="test_success_strict_contract[boolean_exit]" time="0.470" /><testcase classname="tests.test_platform" name="test_success_strict_contract[missing_protocol]" time="0.478" /><testcase classname="tests.test_platform" name="test_success_strict_contract[missing_result]" time="0.423" /><testcase classname="tests.test_platform" name="test_success_strict_contract[missing_message]" time="0.438" /><testcase classname="tests.test_platform" name="test_environment_success_requires_ready_and_absolute_python[result0]" time="0.404" /><testcase classname="tests.test_platform" name="test_environment_success_requires_ready_and_absolute_python[result1]" time="0.632" /><testcase classname="tests.test_platform" name="test_environment_success_requires_ready_and_absolute_python[result2]" time="0.487" /><testcase classname="tests.test_platform" name="test_malformed_robot_response_is_recorded_not_control_crash[[]]" time="0.360" /><testcase classname="tests.test_platform" name="test_malformed_robot_response_is_recorded_not_control_crash[null]" time="0.383" /><testcase classname="tests.test_platform" name="test_malformed_robot_response_is_recorded_not_control_crash[{&quot;errcode&quot;:false}]" time="0.374" /><testcase classname="tests.test_platform" name="test_malformed_robot_response_is_recorded_not_control_crash[not json]" time="0.363" /><testcase classname="tests.test_platform" name="test_malformed_robot_response_is_recorded_not_control_crash[payload4]" time="0.387" /><testcase classname="tests.test_platform" name="test_daily_schedule_pause_and_missed_not_replayed" time="0.515" /><testcase classname="tests.test_platform" name="test_concurrent_claims_return_same_run" time="0.578"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823EABF7D0&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823EA94D70&gt;
+
+    def test_concurrent_claims_return_same_run(client: TestClient, app: FastAPI) -&gt; None:
+        task, headers = setup_task(client)
+        first, second = submit(client, task), submit(client, task)
+    
+        def claim() -&gt; str:
+            with TestClient(app, headers=headers) as agent:
+                return agent.get("/api/agent/commands").json()["command"]["run_id"]
+    
+        with ThreadPoolExecutor(max_workers=2) as pool:
+&gt;           assert list(pool.map(lambda _: claim(), range(2))) == [first["id"], first["id"]]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_platform.py:403: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:619: in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:317: in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_platform.py:403: in &lt;lambda&gt;
+    assert list(pool.map(lambda _: claim(), range(2))) == [first["id"], first["id"]]
+                                   ^^^^^^^
+apps\backend\tests\test_platform.py:399: in claim
+    with TestClient(app, headers=headers) as agent:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823EABFDD0&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_platform" name="test_robot_encrypted_business_failure_retries_and_redaction" time="0.374" /><testcase classname="tests.test_platform" name="test_robot_rejects_arbitrary_urls[http://oapi.dingtalk.com/robot/send?access_token=abc]" time="0.345" /><testcase classname="tests.test_platform" name="test_robot_rejects_arbitrary_urls[https://127.0.0.1/x]" time="0.350" /><testcase classname="tests.test_platform" name="test_robot_rejects_arbitrary_urls[https://oapi.dingtalk.com.evil/robot/send?access_token=abcd]" time="0.318" /><testcase classname="tests.test_platform" name="test_robot_rejects_arbitrary_urls[url3]" time="0.462" /><testcase classname="tests.test_platform" name="test_robot_success_and_offline_dedup" time="0.420" /><testcase classname="tests.test_platform" name="test_notification_policy[succeeded-run-False-0]" time="0.411" /><testcase classname="tests.test_platform" name="test_notification_policy[succeeded-run-True-1]" time="0.459" /><testcase classname="tests.test_platform" name="test_notification_policy[succeeded-check-True-0]" time="0.441" /><testcase classname="tests.test_platform" name="test_notification_policy[succeeded-prepare-True-0]" time="0.453" /><testcase classname="tests.test_platform" name="test_notification_policy[cancelled-run-True-0]" time="0.537" /><testcase classname="tests.test_platform" name="test_notification_policy[stopped-run-True-0]" time="0.410" /><testcase classname="tests.test_platform" name="test_notification_policy[failed-run-False-1]" time="0.446" /><testcase classname="tests.test_platform_recovery" name="test_cancel_authorization_race_has_single_decision" time="0.455"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823E8EDD90&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823E9DE0C0&gt;
+
+    def test_cancel_authorization_race_has_single_decision(client: TestClient, app: FastAPI) -&gt; None:
+        task, headers = setup_task(client)
+        run = submit(client, task)
+        client.get("/api/agent/commands", headers=headers)
+        csrf = client.headers["X-CSRF-Token"]
+    
+        def cancellation() -&gt; tuple[int, dict[str, Any]]:
+            with TestClient(
+                app,
+                base_url="http://127.0.0.1",
+                cookies=client.cookies,
+                headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+            ) as browser:
+                response = browser.post(f"/api/runs/{run['id']}/cancel", json={})
+                return response.status_code, response.json()
+    
+        def authorization() -&gt; tuple[int, dict[str, Any]]:
+            with TestClient(app, headers=headers) as agent:
+                response = agent.post(f"/api/agent/runs/{run['id']}/authorize", json={})
+                return response.status_code, response.json()
+    
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            cancel_future, authorize_future = pool.submit(cancellation), pool.submit(authorization)
+&gt;           cancelled, authorized = cancel_future.result(), authorize_future.result()
+                                    ^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_platform_recovery.py:43: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_platform_recovery.py:27: in cancellation
+    with TestClient(
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823CEB27B0&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_platform_recovery" name="test_newer_heartbeat_cannot_release_unfinished_run" time="0.587" /><testcase classname="tests.test_platform_recovery" name="test_old_environment_completion_cannot_replace_edited_python" time="0.518" /><testcase classname="tests.test_platform_recovery" name="test_upgrade_preserves_m1a_accounts_and_devices" time="0.541" /><testcase classname="tests.test_platform_recovery" name="test_task_page_queries_are_bounded" time="0.543" /><testcase classname="tests.test_platform_recovery" name="test_notification_network_cannot_block_schedule_scan" time="0.521" /><testcase classname="tests.test_platform_recovery" name="test_reconciling_event_alerts_once_without_waiting_offline" time="0.502" /><testcase classname="tests.test_schedule_v11" name="test_cron_persistence_filters_and_old_form_preservation" time="0.486" /><testcase classname="tests.test_schedule_v11" name="test_cron_recovery_records_missed_and_keeps_current_window" time="0.663" /><testcase classname="tests.test_schedule_v11" name="test_cron_invalid_mode_mix_and_impossible_date_do_not_save" time="0.429" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 * * 1-5-2026-11-20T00:00:00+00:00-2026-11-20T01:00:00+00:00]" time="0.001" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 * * 1-5-2026-11-20T01:00:00+00:00-2026-11-23T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[*/30 * * * *-2026-11-20T01:00:01+00:00-2026-11-20T01:30:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 0 * * *-2026-11-20T15:59:59+00:00-2026-11-20T16:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 1 * *-2026-11-20T01:00:00+00:00-2026-12-01T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 * * 0-2026-11-20T01:00:00+00:00-2026-11-22T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 * * 7-2026-11-20T01:00:00+00:00-2026-11-22T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 1 * 1-2026-11-20T01:00:00+00:00-2026-11-23T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 1 * 1-2026-11-30T01:00:00+00:00-2026-12-01T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 0 29 2 *-2026-11-20T01:00:00+00:00-2028-02-28T16:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 0 29 2 *-2096-03-01T00:00:00+00:00-2104-02-28T16:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[5/20 9-10 * * *-2026-11-20T01:05:00+00:00-2026-11-20T01:25:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0,15,45 9 * * *-2026-11-20T01:15:00+00:00-2026-11-20T01:45:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 31 2 1-2026-01-01T00:00:00+00:00-2026-02-02T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 */1 * 1-5-2026-11-20T01:00:00+00:00-2026-11-23T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 */2 * 1-2026-11-23T01:00:00+00:00-2026-12-07T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 1 * */1-2026-11-20T01:00:00+00:00-2026-12-01T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 */30 2 1-2027-02-01T01:00:00+00:00-2038-02-01T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_cron_next_time[0 9 29 2 */7-2032-02-29T01:00:00+00:00-2060-02-29T01:00:00+00:00]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[* * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[* * * * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[60 * * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 24 * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 0 0 * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 0 * 13 *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 0 * * 8]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[*/0 * * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[*/61 * * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 9 * * MON]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 9 L * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 9 * * 1#2]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 0 30 2 *]" time="0.001" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 0 31 4 *]" time="0.001" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 9 * * 5-1]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0,,1 9 * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[0 0 ? * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[\uff10 0 * * *]" time="0.000" /><testcase classname="tests.test_schedules" name="test_invalid_cron_rejected[expression18]" time="0.000" /><testcase classname="tests.test_schedules" name="test_normalization_naive_time_and_legacy_daily" time="0.000" /><testcase classname="tests.test_schedules" name="test_task_model_accepts_legacy_and_rejects_invalid_expression" time="0.001" /><testcase classname="tests.test_settings" name="test_production_defaults_require_secure_cookie" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides0]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides1]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides2]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides3]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides4]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides5]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides6]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides7]" time="0.001" /><testcase classname="tests.test_settings" name="test_invalid_config_rejected[overrides8]" time="0.001" /><testcase classname="tests.test_task_deletion" name="test_delete_rejects_pending_runs[queued]" time="0.447" /><testcase classname="tests.test_task_deletion" name="test_delete_rejects_pending_runs[starting]" time="0.399" /><testcase classname="tests.test_task_deletion" name="test_delete_rejects_pending_runs[running]" time="0.392" /><testcase classname="tests.test_task_deletion" name="test_delete_rejects_pending_runs[stopping]" time="0.455" /><testcase classname="tests.test_task_deletion" name="test_delete_rejects_pending_runs[reconciling]" time="0.425" /><testcase classname="tests.test_task_deletion" name="test_delete_keeps_history_hides_task_and_blocks_new_work" time="0.488" /><testcase classname="tests.test_task_deletion" name="test_delete_requires_authentication_and_csrf" time="0.519" /><testcase classname="tests.test_task_deletion" name="test_repeated_concurrent_delete_is_idempotent" time="0.385" /><testcase classname="tests.test_task_environment_reports" name="test_failed_old_prepare_invalidates_ready_report_even_without_binding" time="0.000" /><testcase classname="tests.test_task_environment_reports" name="test_late_preparation_cannot_replace_newer_binding_or_report" time="0.001" /><testcase classname="tests.test_task_environment_reports" name="test_legacy_environment_binding_remains_compatible" time="0.000" /><testcase classname="tests.test_task_environment_reports" name="test_preparation_metadata_cannot_override_validated_interpreter" time="0.000" /><testcase classname="tests.test_task_parameters" name="test_parameters_freeze_default_override_and_idempotency" time="0.525" /><testcase classname="tests.test_task_parameters" name="test_legacy_update_preserves_parameters_and_explicit_empty_clears" time="0.557" /><testcase classname="tests.test_task_parameters" name="test_snapshot_is_deep_copy" time="0.430" /><testcase classname="tests.test_task_parameters" name="test_parameter_validation_on_task_and_run[parameters0]" time="0.429" /><testcase classname="tests.test_task_parameters" name="test_parameter_validation_on_task_and_run[parameters1]" time="0.438" /><testcase classname="tests.test_task_parameters" name="test_parameter_validation_on_task_and_run[parameters2]" time="0.664" /><testcase classname="tests.test_task_parameters" name="test_parameter_validation_on_task_and_run[parameters3]" time="0.459" /><testcase classname="tests.test_task_parameters" name="test_parameter_validation_on_task_and_run[parameters4]" time="0.441" /><testcase classname="tests.test_task_parameters" name="test_parameter_validation_on_task_and_run[parameters5]" time="0.439" /><testcase classname="tests.test_task_parameters" name="test_parameter_validation_on_task_and_run[parameters6]" time="0.397" /><testcase classname="tests.test_task_parameters" name="test_environment_rejects_run_overrides[check]" time="0.454" /><testcase classname="tests.test_task_parameters" name="test_environment_rejects_run_overrides[prepare]" time="0.431" /><testcase classname="tests.test_task_parameters" name="test_old_agent_can_run_no_parameters_but_rejects_parameters" time="0.520" /><testcase classname="tests.test_task_parameters" name="test_dispatch_rechecks_version_and_next_poll_continues" time="0.533" /><testcase classname="tests.test_task_parameters" name="test_authorized_downgrade_does_not_release_active_run" time="0.705" /><testcase classname="tests.test_task_parameters" name="test_old_json_records_read_empty_parameters" time="0.482" /><testcase classname="tests.test_task_parameters" name="test_schedule_old_agent_failure_does_not_stop_other_tasks" time="0.637" /><testcase classname="tests.test_task_parameters" name="test_parameter_change_clears_environment_and_ignores_late_report" time="0.542" /><testcase classname="tests.test_task_parameters" name="test_environment_result_and_new_run_can_complete_concurrently" time="0.507"><failure message="RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.">client = &lt;starlette.testclient.TestClient object at 0x000002823ECE3FE0&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823EBB02F0&gt;
+
+    def test_environment_result_and_new_run_can_complete_concurrently(
+        client: TestClient,
+        app: FastAPI,
+    ) -&gt; None:
+        task, headers = setup_task(client)
+        version_heartbeat(client, headers, "0.3.0")
+        task = configure(client, task, parameters=PARAMETERS)
+        checking = submit(client, task, "check")
+        authorize(client, headers, checking)
+        event = final_event(checking)
+        event["detail"]["result"] = {"ready": True, "checks": []}
+    
+        def report() -&gt; int:
+            with TestClient(app) as agent:
+                return agent.post(
+                    f"/api/agent/runs/{checking['id']}/events", headers=headers, json=event
+                ).status_code
+    
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reporting = pool.submit(report)
+            new_run = pool.submit(submit, client, task)
+&gt;           assert reporting.result(timeout=10) == 200
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+apps\backend\tests\test_task_parameters.py:312: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py:58: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\tests\test_task_parameters.py:304: in report
+    with TestClient(app) as agent:
+         ^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:572: in __enter__
+    portal.call(self.wait_startup)
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:347: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:608: in wait_startup
+    await receive()
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:599: in receive
+    self.task.result()
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+apps\backend\.venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\starlette\testclient.py:589: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+apps\backend\.venv\Lib\site-packages\fastapi\applications.py:1211: in __call__
+    await lifespan(
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+apps\backend\.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+    await self.app(scope, receive, send)
+apps\backend\src\autojobs\api\middleware.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:2916: in app
+    await self.lifespan(scope, receive, send)
+apps\backend\.venv\Lib\site-packages\starlette\routing.py:661: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\.venv\Lib\site-packages\fastapi\routing.py:257: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+               ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+apps\backend\src\autojobs\main.py:36: in lifespan
+    async with mcp_app.router.lifespan_context(mcp_app):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\JIE\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;mcp.server.streamable_http_manager.StreamableHTTPSessionManager object at 0x000002823A03C770&gt;
+
+    @contextlib.asynccontextmanager
+    async def run(self) -&gt; AsyncIterator[None]:
+        """Run the session manager with proper lifecycle management.
+    
+        This creates and manages the task group for all session operations.
+    
+        Important: This method can only be called once per instance. The same
+        StreamableHTTPSessionManager instance cannot be reused after this
+        context manager exits. Create a new instance if you need to restart.
+    
+        Use this in the lifespan context manager of your Starlette app:
+    
+        @contextlib.asynccontextmanager
+        async def lifespan(app: Starlette) -&gt; AsyncIterator[None]:
+            async with session_manager.run():
+                yield
+        """
+        # Thread-safe check to ensure run() is only called once
+        async with self._run_lock:
+            if self._has_started:
+&gt;               raise RuntimeError(
+                    "StreamableHTTPSessionManager .run() can only be called "
+                    "once per instance. Create a new instance if you need to run again."
+                )
+E               RuntimeError: StreamableHTTPSessionManager .run() can only be called once per instance. Create a new instance if you need to run again.
+
+apps\backend\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py:150: RuntimeError</failure></testcase><testcase classname="tests.test_task_parameters" name="test_event_waiting_for_task_lock_preserves_lock_order_and_rechecks_identity[False]" time="5.507"><failure message="assert False&#10; +  where False = wait(timeout=5)&#10; +    where wait = &lt;threading.Event at 0x2823cfffd10: unset&gt;.wait">client = &lt;starlette.testclient.TestClient object at 0x000002823F07CA10&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823EE318B0&gt;
+clock = &lt;conftest.Clock object at 0x000002823F07E900&gt;
+revoke_during_wait = False
+
+    @pytest.mark.parametrize("revoke_during_wait", [False, True])
+    def test_event_waiting_for_task_lock_preserves_lock_order_and_rechecks_identity(
+        client: TestClient,
+        app: FastAPI,
+        clock: Clock,
+        revoke_during_wait: bool,
+    ) -&gt; None:
+        task, headers = setup_task(client)
+        version_heartbeat(client, headers, "0.3.0")
+        task = configure(client, task, parameters=PARAMETERS)
+        checking = submit(client, task, "check")
+        authorize(client, headers, checking)
+        response_event = final_event(checking)
+        response_event["detail"]["result"] = {"ready": True, "checks": []}
+        task_lock_attempted = Event()
+        main_thread = get_ident()
+        engine = app.state.database.engine
+    
+        def observe_task_lock(
+            connection: Any,
+            cursor: Any,
+            statement: str,
+            parameters: Any,
+            context: Any,
+            executemany: bool,
+        ) -&gt; None:
+            if get_ident() != main_thread and "FROM tasks" in statement and "FOR UPDATE" in statement:
+                task_lock_attempted.set()
+    
+        def report() -&gt; int:
+            with TestClient(app) as agent:
+                return agent.post(
+                    f"/api/agent/runs/{checking['id']}/events", headers=headers, json=response_event
+                ).status_code
+    
+        sql_event.listen(engine, "before_cursor_execute", observe_task_lock)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                # 固定交错：A先锁任务；B完成首次鉴权后等待该任务；A再入队或撤销设备。
+                with app.state.database.sessions() as db:
+                    saved_task = get_task(db, task["id"], lock=True)
+                    pending_report = pool.submit(report)
+&gt;                   assert task_lock_attempted.wait(timeout=5)
+E                   assert False
+E                    +  where False = wait(timeout=5)
+E                    +    where wait = &lt;threading.Event at 0x2823cfffd10: unset&gt;.wait
+
+apps\backend\tests\test_task_parameters.py:359: AssertionError</failure></testcase><testcase classname="tests.test_task_parameters" name="test_event_waiting_for_task_lock_preserves_lock_order_and_rechecks_identity[True]" time="5.415"><failure message="assert False&#10; +  where False = wait(timeout=5)&#10; +    where wait = &lt;threading.Event at 0x2823e7f8ce0: unset&gt;.wait">client = &lt;starlette.testclient.TestClient object at 0x000002823EB91550&gt;
+app = &lt;fastapi.applications.FastAPI object at 0x000002823F0169F0&gt;
+clock = &lt;conftest.Clock object at 0x000002823F5EDAF0&gt;, revoke_during_wait = True
+
+    @pytest.mark.parametrize("revoke_during_wait", [False, True])
+    def test_event_waiting_for_task_lock_preserves_lock_order_and_rechecks_identity(
+        client: TestClient,
+        app: FastAPI,
+        clock: Clock,
+        revoke_during_wait: bool,
+    ) -&gt; None:
+        task, headers = setup_task(client)
+        version_heartbeat(client, headers, "0.3.0")
+        task = configure(client, task, parameters=PARAMETERS)
+        checking = submit(client, task, "check")
+        authorize(client, headers, checking)
+        response_event = final_event(checking)
+        response_event["detail"]["result"] = {"ready": True, "checks": []}
+        task_lock_attempted = Event()
+        main_thread = get_ident()
+        engine = app.state.database.engine
+    
+        def observe_task_lock(
+            connection: Any,
+            cursor: Any,
+            statement: str,
+            parameters: Any,
+            context: Any,
+            executemany: bool,
+        ) -&gt; None:
+            if get_ident() != main_thread and "FROM tasks" in statement and "FOR UPDATE" in statement:
+                task_lock_attempted.set()
+    
+        def report() -&gt; int:
+            with TestClient(app) as agent:
+                return agent.post(
+                    f"/api/agent/runs/{checking['id']}/events", headers=headers, json=response_event
+                ).status_code
+    
+        sql_event.listen(engine, "before_cursor_execute", observe_task_lock)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                # 固定交错：A先锁任务；B完成首次鉴权后等待该任务；A再入队或撤销设备。
+                with app.state.database.sessions() as db:
+                    saved_task = get_task(db, task["id"], lock=True)
+                    pending_report = pool.submit(report)
+&gt;                   assert task_lock_attempted.wait(timeout=5)
+E                   assert False
+E                    +  where False = wait(timeout=5)
+E                    +    where wait = &lt;threading.Event at 0x2823e7f8ce0: unset&gt;.wait
+
+apps\backend\tests\test_task_parameters.py:359: AssertionError</failure></testcase><testcase classname="tests.test_task_parameters" name="test_old_agent_overdue_schedule_remains_missed" time="0.467" /><testcase classname="tests.test_task_parameters" name="test_schedule_filters_before_count_and_pagination" time="0.547" /></testsuite></testsuites>

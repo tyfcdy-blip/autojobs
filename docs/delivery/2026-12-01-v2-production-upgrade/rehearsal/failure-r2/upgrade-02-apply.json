@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "stdout": "升级完成：原配置和完整数据库摘要一致，钉钉配置可解密；原定时已由新调度继续管理。\n备份目录：/var/lib/docker/volumes/autojobs-install-check-da8bea695488-files/_data/release/.autojobs-upgrade/b4119178d36a46b8a9eb388cb598b50d\n",
+  "stderr": ""
+}

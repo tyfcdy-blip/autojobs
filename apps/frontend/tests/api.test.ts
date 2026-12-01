@@ -2,10 +2,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../src/api';
 import { parseDevicePage, parseSession } from '../src/contracts';
 import { execution } from '../src/presentation';
+import { parseNotification } from '../src/platformContracts';
 import { device, page, response, session } from './fixtures';
 
 afterEach(() => vi.unstubAllGlobals());
 describe('浏览器接口边界', () => {
+  it('升级前检查通知可显示静默终态且不冒充送达', () => {
+    const notice = parseNotification({ id: 'n', channel_id: null, run_id: 'r', kind: 'failed',
+      state: 'suppressed', attempts: 0, message: '旧通知', last_error: '检查静默',
+      created_at: '2026-11-28T00:00:00Z', sent_at: null, next_attempt_at: null });
+    expect(notice.state).toBe('suppressed');
+    expect(notice.sent_at).toBeNull();
+  });
+  it('删除任务通过DELETE携带CSRF并接受204空响应', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response(null, 204));
+    vi.stubGlobal('fetch', fetch);
+    const api = createApi(vi.fn()), signal = new AbortController().signal;
+    await api.session(signal); await api.deleteTask('task-id', signal);
+    expect(fetch.mock.calls[1]![1]).toMatchObject({ method: 'DELETE', headers: { 'X-CSRF-Token': session.csrf_token } });
+    expect(fetch.mock.calls[1]![1]).not.toHaveProperty('body');
+  });
   it('恢复会话后写请求同源带 Cookie、JSON 与内存 CSRF，不持久化凭据', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response({ code: 'one-use', expires_at: '2026-11-20T08:00:00Z', device_name: '测试' }));
     vi.stubGlobal('fetch', fetch);

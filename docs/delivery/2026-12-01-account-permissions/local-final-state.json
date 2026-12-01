@@ -1,0 +1,47 @@
+{
+  "url": "http://127.0.0.1:5173",
+  "accounts": [
+    {
+      "username": "admin",
+      "role": "admin",
+      "is_active": true
+    },
+    {
+      "username": "maintainer",
+      "role": "admin",
+      "is_active": true
+    },
+    {
+      "username": "demo_alice",
+      "role": "member",
+      "is_active": true
+    },
+    {
+      "username": "demo_bob",
+      "role": "member",
+      "is_active": true
+    }
+  ],
+  "visible_tasks": 22,
+  "new_samples": 3,
+  "new_schedules_disabled": true,
+  "active_runs": {
+    "queued": 0,
+    "starting": 0,
+    "running": 0,
+    "stopping": 0,
+    "reconciling": 0
+  },
+  "local_device": {
+    "name": "本机开发电脑",
+    "online": true,
+    "availability": "idle"
+  },
+  "enabled_schedules": [
+    {
+      "name": "2.0演示·02 每小时汇总（已开启Cron）",
+      "cron": "0 * * * *"
+    }
+  ],
+  "notification_channels": 0
+}

@@ -486,6 +486,11 @@ def test_robot_success_and_offline_dedup(client: TestClient, app: FastAPI, clock
         assert notice
         notice.channel_id, notice.state = channel.id, "pending"
         db.commit()
+        received = []
+        assert send_one(db, app.state.settings, clock(), httpx.MockTransport(
+            lambda request: received.append(request) or httpx.Response(200, json={"errcode": 0})))
+        assert not received and notice.attempts == 0 and notice.state == "pending"
+        clock.advance(239)  # 最后心跳满默认300秒才投递，保留原成功与去重断言。
         assert send_one(
             db,
             app.state.settings,
@@ -532,7 +537,7 @@ def test_notification_policy(
     if expected:
         assert record["id"] in response["items"][0]["message"]
         assert (
-            "状态：成功" in response["items"][0]["message"]
+            "任务完成 · 成功" in response["items"][0]["message"]
             if state == "succeeded"
-            else "状态：失败" in response["items"][0]["message"]
+            else "任务异常 · 失败" in response["items"][0]["message"]
         )

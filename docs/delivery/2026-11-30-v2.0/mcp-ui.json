@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "browser": "headless Edge",
+  "token_lifecycle": true,
+  "secret_not_persisted": true,
+  "mobile_no_overflow": true
+}

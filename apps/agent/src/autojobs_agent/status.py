@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import json
 import math
+import sqlite3
 import time
 from pathlib import Path
 from typing import Any
 
 import psutil
+from autojobs_protocol.models import ActiveRun
+from pydantic import ValidationError
 
 from autojobs_agent.cloud.state import connection_state
 from autojobs_agent.contracts import ProtocolError, read_json_file, require_plain_path
-from autojobs_agent.journal import Journal
+from autojobs_agent.journal import Journal, JournalError
 
 
 class StatusReader:
@@ -50,6 +53,27 @@ class StatusReader:
             summary["result"] = {"display_truncated": True, "preview": serialized[:16_384],
                                  "message": "此窗口仅展示摘要，完整结果保留在本机账本。"}
         return summary
+
+    def get_heartbeat_status(self) -> dict[str, Any]:
+        """心跳只依赖执行占用证据，旁路诊断或历史结果损坏不能使设备掉线。"""
+        try:
+            worker = self._worker()
+            path = require_plain_path(self.state_dir / "journal.sqlite3")
+            active = None
+            if path.exists():
+                record = Journal(path, read_only=True).active_run()
+                if record is not None:
+                    active = ActiveRun.model_validate({
+                        key: record[key] for key in ("run_id", "task_id", "state")
+                    }).model_dump()
+            elif worker["online"]:
+                raise ProtocolError("MISSING_JOURNAL", "执行程序在线，但本地账本缺失。")
+            return {"worker_online": worker["online"], "active_run": active, "error_code": None}
+        except (OSError, ProtocolError, JournalError, sqlite3.Error, ValueError,
+                KeyError, TypeError, OverflowError, RecursionError, ValidationError):
+            # 保持中台连接可观测，但状态证据不完整时不能报告空闲或释放旧占用。
+            return {"worker_online": False, "active_run": None,
+                    "error_code": "LOCAL_STATUS_UNAVAILABLE"}
 
     def get_status(self) -> dict[str, Any]:
         worker = self._worker()

@@ -2,7 +2,7 @@
   "format_version": 1,
   "project": {
     "name": "autojobs",
-    "description": "自动化脚本控制中台；任务、调度、环境、通知与 Windows 11 本地试点"
+    "description": "自动化脚本控制中台；任务、调度、环境、通知、远程 MCP 与授权 Skill"
   },
   "stack": {
     "backend": "Python 3.12 + FastAPI + SQLAlchemy + Alembic + PostgreSQL 17（apps/backend）",
@@ -15,32 +15,37 @@
       "uv build --project apps/backend",
       "uv build --project apps/agent",
       "pnpm --dir apps/agent/desktop-ui build",
-      "pnpm --dir apps/frontend build"
+      "pnpm --dir apps/frontend build",
+      "uv build --project apps/mcp"
     ],
     "lint": [
       "uv run --project apps/agent --frozen --extra desktop ruff check apps/agent/src apps/agent/tests apps/agent/examples",
       "uv run --project apps/backend --frozen ruff check apps/backend/src apps/backend/tests tests/integration",
-      "uv run --project packages/protocol --frozen ruff check packages/protocol/src packages/protocol/tests"
+      "uv run --project packages/protocol --frozen ruff check packages/protocol/src packages/protocol/tests",
+      "uv run --project apps/mcp --frozen ruff check apps/mcp/src apps/mcp/tests"
     ],
     "typecheck": [
       "uv run --project apps/agent --frozen --extra desktop mypy --config-file apps/agent/pyproject.toml apps/agent/src/autojobs_agent",
       "pnpm --dir apps/agent/desktop-ui typecheck",
       "uv run --project apps/backend --frozen mypy --config-file apps/backend/pyproject.toml apps/backend/src",
       "uv run --project packages/protocol --frozen mypy --config-file packages/protocol/pyproject.toml packages/protocol/src",
-      "pnpm --dir apps/frontend typecheck"
+      "pnpm --dir apps/frontend typecheck",
+      "uv run --project apps/mcp --frozen mypy --config-file apps/mcp/pyproject.toml apps/mcp/src"
     ],
     "unit": [
       "uv run --project apps/agent --frozen --extra desktop pytest apps/agent/tests -m \"not integration and not windows\" -q",
       "pnpm --dir apps/agent/desktop-ui test",
       "uv run --project packages/protocol --frozen pytest packages/protocol/tests -q",
-      "pnpm --dir apps/frontend test"
+      "pnpm --dir apps/frontend test",
+      "uv run --project apps/mcp --frozen pytest apps/mcp/tests -q"
     ],
     "integration": [
       "uv run --project apps/agent --frozen --extra desktop pytest apps/agent/tests -m \"integration or windows\" -q",
       "uv run --project apps/backend --frozen pytest apps/backend/tests -q",
       "uv run --project apps/backend --frozen pytest tests/integration/test_m1a_backup.py -q",
       "uv run --project apps/backend --frozen pytest tests/integration/test_m1a_fixture_cleanup.py -q",
-      "uv run --project apps/backend --frozen python tests/integration/verify_container_stack.py"
+      "uv run --project apps/backend --frozen python tests/integration/verify_container_stack.py",
+      "uv run --project apps/backend --frozen pytest tests/integration/test_mcp_bundle.py -q"
     ],
     "e2e": [
       "pnpm --dir apps/frontend test:e2e"

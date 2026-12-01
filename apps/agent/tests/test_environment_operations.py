@@ -68,3 +68,49 @@ def test_prepare_timeout_ends_owned_process_and_releases_slot(tmp_path: Path) ->
     record = journal.get("environment-1")
     assert record["state"] == "timed_out"
     assert journal.active_run() is None
+
+
+def test_new_code_reuses_same_task_environment(tmp_path: Path) -> None:
+    state, journal = operation(tmp_path, "prepare")
+    Worker(state).serve(once=True)
+    initial = journal.get("environment-1")
+    assert initial["state"] == "succeeded"
+    prepared = Path(initial["result"]["python"])
+    # 使用真实 venv 自带的 pip 验证依赖版本复用，无需访问外部包源。
+    metadata = next((prepared.parent.parent / "Lib/site-packages").glob("pip-*.dist-info"))
+    version = metadata.name.removeprefix("pip-").removesuffix(".dist-info")
+    request = RunRequest.model_validate(initial["request"])
+    (Path(request.task_root) / "main.py").write_text("raise RuntimeError('updated code must not run')")
+    for run_id, kind in [("version-two-check", "check"), ("version-two-prepare", "prepare")]:
+        changed = request.model_copy(update={"run_id": run_id, "operation": kind,
+            "manifest": request.manifest.model_copy(update={"requirements": [f"PIP=={version}"]})})
+        journal.enqueue(run_id=run_id, task_id=changed.manifest.task_id,
+                        request=changed.model_dump(), queue_timeout_seconds=120)
+        Worker(state).serve(once=True)
+        result = journal.get(run_id)
+        assert result["state"] == "succeeded", result
+        assert result["result"]["installation_performed"] is False
+        if kind == "prepare":
+            assert result["result"]["python"] == str(prepared)
+            assert result["result"]["environment_reused"] is True
+            assert result["result"]["requirements_installed"] == []
+    missing = request.model_copy(update={"run_id": "missing-new-dependency", "operation": "check",
+        "manifest": request.manifest.model_copy(update={"requirements": [f"pip=={version}",
+                                                               "autojobs-never-installed==1"]})})
+    journal.enqueue(run_id=missing.run_id, task_id=missing.manifest.task_id,
+                    request=missing.model_dump(), queue_timeout_seconds=120)
+    Worker(state).serve(once=True)
+    result = journal.get(missing.run_id)
+    assert result["state"] == "failed"
+    missing_components = [check["component"] for check in result["result"]["checks"] if not check["ready"]]
+    assert missing_components == ["package:autojobs-never-installed"]
+    # 冻结旧版本清单若与当前共享环境不符，应失败并指出真实版本，而非自动改环境。
+    conflict = request.model_copy(update={"run_id": "older-version", "operation": "run",
+        "manifest": request.manifest.model_copy(update={"requirements": ["pip==0"]})})
+    journal.enqueue(run_id=conflict.run_id, task_id=conflict.manifest.task_id,
+                    request=conflict.model_dump(), queue_timeout_seconds=120)
+    Worker(state).serve(once=True)
+    result = journal.get(conflict.run_id)
+    assert result["state"] == "failed" and result["error_code"] == "ENVIRONMENT_NOT_READY"
+    assert any(check["component"] == "package:pip" and version in check["message"]
+               for check in result["result"]["checks"])

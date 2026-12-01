@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-30",
+  "scope": "public HTTPS GET only; no login or business write",
+  "checks": [
+    {
+      "path": "/autojobs/",
+      "status": 200,
+      "redirected": false,
+      "frontend_matches_release": true
+    },
+    {
+      "path": "api/auth/session",
+      "status": 401,
+      "redirected": false
+    }
+  ]
+}

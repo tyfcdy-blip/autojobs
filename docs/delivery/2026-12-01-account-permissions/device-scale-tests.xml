@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="1.538" timestamp="2026-12-01T10:12:46.967962+08:00" hostname="JIE"><testcase classname="tests.test_device_scale" name="test_1000_devices_keep_overview_and_pagination_bounded" time="1.508" /></testsuite></testsuites>

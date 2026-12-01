@@ -1,0 +1,15 @@
+{
+  "arguments": [
+    "docker",
+    "exec",
+    "autojobs-install-check-e5ca974d6779-runner",
+    "bash",
+    "/var/lib/docker/volumes/autojobs-install-check-e5ca974d6779-files/_data/upgrade-v11/upgrade.sh",
+    "check",
+    "--installed-dir",
+    "/var/lib/docker/volumes/autojobs-install-check-e5ca974d6779-files/_data/release",
+    "--bundle-dir",
+    "/var/lib/docker/volumes/autojobs-install-check-e5ca974d6779-files/_data/upgrade-v11"
+  ],
+  "exit_code": 0
+}

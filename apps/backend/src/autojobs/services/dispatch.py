@@ -17,6 +17,7 @@ from autojobs.persistence.models import Device
 from autojobs.persistence.operations import Run, RunEvent, Task, TaskVersion
 from autojobs.services.devices import authenticate_device, get_device, summary
 from autojobs.services.runs import ACTIVE, PARAMETERS_UPGRADE_MESSAGE, TERMINAL, get_run
+from autojobs.services.task_environments import bound_python, record_environment
 from autojobs.settings import Settings
 
 
@@ -63,6 +64,20 @@ def command(db: Session, device: Device, settings: Settings, now: datetime) -> d
             db.commit()
         return {"command": None}
     if active.state == "queued":
+        # 第一次派发前解析已准备绑定；此后命令冻结，重复领取不得改变快照。
+        task = db.get(Task, active.task_id)
+        if task and active.operation in ("run", "check"):
+            prepared = bound_python(
+                task.environment, active.device_id, snapshot.get("base_python", snapshot["python"])
+            )
+            if (
+                prepared
+                and task.device_id == active.device_id
+                and task.configuration["python"]
+                == (snapshot.get("base_python", snapshot["python"]))
+            ):
+                snapshot = {**snapshot, "python": prepared}
+                active.snapshot = snapshot
         active.state, active.message = "starting", "执行端正在获取脚本并检查启动条件。"
         db.commit()
     return {
@@ -197,48 +212,13 @@ def receive_event(
         if body.state in ("running", "stopping") and run.started_at is None:
             run.started_at = now
         if body.state == "reconciling":
-            from autojobs.services.notifications import enqueue_notification
+            from autojobs.services.notifications import notify_run
 
-            enqueue_notification(
-                db,
-                f"reconciling:{run.id}",
-                "reconciling",
-                f"AutoJobs · {run.task_name} 执行情况待核实。\n运行：{run.id}",
-                now,
-                run.id,
-            )
+            notify_run(db, run, now)
         if body.state in TERMINAL:
             run.finished_at, run.result = now, body.detail.get("result")
             if run.operation in ("check", "prepare"):
-                task = environment_task
-                if (
-                    task
-                    and task.current_version_id == run.version_id
-                    and task.device_id == run.device_id
-                    and task.configuration["python"]
-                    == run.snapshot.get("base_python", run.snapshot["python"])
-                    and task.configuration.get("parameters", [])
-                    == run.snapshot.get("parameters", [])
-                ):
-                    old = task.environment or {}
-                    report = run.result or {}
-                    if isinstance(report.get("result"), dict):
-                        report = report["result"]
-                    prepared = report.get("python")
-                    if isinstance(prepared, dict):
-                        prepared = report.get("prepared_python")
-                    task.environment = {
-                        "version_id": run.version_id,
-                        "run_id": run.id,
-                        "state": run.state,
-                        "checked_at": now.isoformat(),
-                        "report": report,
-                        "prepared_python": prepared
-                        if run.operation == "prepare"
-                        and run.state == "succeeded"
-                        and isinstance(prepared, str)
-                        else old.get("prepared_python"),
-                    }
+                record_environment(environment_task, run, now)
             from autojobs.services.notifications import notify_run
 
             notify_run(db, run, now)

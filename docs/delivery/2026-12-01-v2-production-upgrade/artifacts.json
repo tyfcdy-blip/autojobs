@@ -1,0 +1,15 @@
+{
+  "bundle": "D:\\codex\\autojobs\\data\\tmp\\v2-delivery\\AutoJobs-Upgrade-2.0.0-20261201-r2",
+  "archive": "D:\\codex\\autojobs\\data\\tmp\\v2-delivery\\AutoJobs-Upgrade-2.0.0-20261201-r2.tar.gz",
+  "bytes": 63596866,
+  "sha256": "38137e8cca8d1824c46ff0d0f0ab23536522b29c7f69582c6d4776c20685ff93",
+  "checksum": "D:\\codex\\autojobs\\data\\tmp\\v2-delivery\\AutoJobs-Upgrade-2.0.0-20261201-r2.SHA256SUMS.txt",
+  "manifest_sha256": "a0fda4979a80e70ed659845a2e91a22d5c07bfe79f8724a63cdc03b13c37b0d8",
+  "payload_files": 22,
+  "image_id": "sha256:0f9656e7e7052f530cdef1316be0532ab958a05f9508a7258112eb69299a6f63",
+  "source": {
+    "base_commit": "b75e99f44a8f02a2766ffa507a741e2ca8bb1aa2",
+    "working_tree_dirty": true,
+    "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+  }
+}

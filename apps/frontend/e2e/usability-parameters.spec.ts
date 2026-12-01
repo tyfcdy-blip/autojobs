@@ -18,7 +18,7 @@ test('定时入口跨页筛选、详情返回及默认/单轮参数真实执行'
   const fixture = new LiveFixture('platform_fixture.py');
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.name));
-  const screenshots = resolve(process.cwd(), '../../docs/delivery/2026-11-20-usability-parameters/screenshots');
+  const screenshots = resolve(process.env.AUTOJOBS_E2E_EVIDENCE_DIR || resolve(process.cwd(), '../../docs/delivery/2026-11-20-usability-parameters/screenshots'));
   await mkdir(screenshots, { recursive: true });
   try {
     const account = await fixture.receive();

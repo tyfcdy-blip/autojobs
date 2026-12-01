@@ -1,0 +1,7 @@
+{
+  "protocol_version": "0.1",
+  "entrypoint": "main.py",
+  "requirements": [],
+  "required_files": [],
+  "browser_executable": null
+}

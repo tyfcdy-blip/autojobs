@@ -113,7 +113,7 @@ def build_bundle(*, wheelhouse: Path, ca_file: Path | None = None, server_url: s
         if not (TEMPLATES / name).is_file():
             raise ValueError(f"缺少启动器模板：{name}")
     destination = destination.resolve()
-    archive_path = destination.with_suffix(".zip")
+    archive_path = destination.with_name(destination.name + ".zip")
     checksum_path = destination.parent / (destination.name + ".SHA256SUMS.txt")
     if any(path.exists() for path in (destination, archive_path, checksum_path)):
         raise ValueError("目标已存在；请使用新的输出目录，不覆盖已安装或已交付的包")

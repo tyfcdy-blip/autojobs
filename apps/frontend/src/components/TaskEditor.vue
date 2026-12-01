@@ -12,6 +12,7 @@ import { copyParameters } from '../parameters';
 const props = defineProps<{ api: Api; task?: Task; initialSection?: 'general' | 'schedule' | 'parameters' }>();
 const emit = defineEmits<{ close: []; saved: [task: Task] }>();
 const original = props.task;
+const scheduleMode = ref<'daily' | 'cron'>(original?.schedule_mode || 'daily'), cron = ref(original?.schedule_cron || '');
 const tab = ref(props.initialSection || 'general'), parameters = ref(copyParameters(original?.parameters || []));
 const name = ref(original?.name || ''), deviceId = ref(original?.device_id || ''), python = ref(original?.python || '');
 const queueMinutes = ref<number | ''>(original ? original.queue_timeout_seconds / 60 : ''), timeoutHours = ref(original ? original.timeout_seconds / 3600 : 24);
@@ -29,8 +30,8 @@ onMounted(loadDevices); onBeforeUnmount(() => controller.abort());
 function save() {
   if (pending.value) return;
   let scheduleTimes: string[];
-  try { scheduleTimes = parseDailyTimes(times.value); } catch (failure) { validation.value = (failure as Error).message; return; }
-  const input = { name: name.value.trim(), device_id: deviceId.value, python: python.value.trim(), queue_timeout_seconds: Number(queueMinutes.value) * 60, timeout_seconds: Number(timeoutHours.value) * 3600, stop_grace_seconds: Number(grace.value), notify_success: notifySuccess.value, schedule_times: scheduleTimes, schedule_enabled: scheduleEnabled.value, parameters: parameters.value };
+  try { scheduleTimes = scheduleMode.value === 'daily' ? parseDailyTimes(times.value) : []; } catch (failure) { validation.value = (failure as Error).message; return; }
+  const input = { name: name.value.trim(), device_id: deviceId.value, python: python.value.trim(), queue_timeout_seconds: Number(queueMinutes.value) * 60, timeout_seconds: Number(timeoutHours.value) * 3600, stop_grace_seconds: Number(grace.value), notify_success: notifySuccess.value, schedule_times: scheduleTimes, schedule_enabled: scheduleEnabled.value, parameters: parameters.value, schedule_mode: scheduleMode.value, schedule_cron: scheduleMode.value === 'cron' ? cron.value.trim().replace(/\s+/g, ' ') : '' };
   validation.value = validateTask(input); if (validation.value) return;
   void perform(signal => props.api.saveTask(original?.id || null, input, signal), task => emit('saved', task));
 }
@@ -48,7 +49,9 @@ function save() {
   <label for="task-grace">停止清理宽限（秒）</label><input id="task-grace" v-model="grace" type="number" min="0" max="300" step="any" required :disabled="pending" />
   <label class="checkbox-row"><input v-model="notifySuccess" type="checkbox" :disabled="pending" />成功时也发送通知</label></div>
   <div v-show="tab === 'schedule'">
-  <label for="task-times">每天执行时间 · 上海时区</label><input id="task-times" v-model="times" placeholder="09:00, 15:30" :disabled="pending" /><p class="footnote">多个时间用逗号分隔，最多 24 个。留空时仅手动运行。</p>
+  <label for="task-schedule-mode">定时方式 · 上海时区</label><select id="task-schedule-mode" v-model="scheduleMode" :disabled="pending"><option value="daily">每天固定时间</option><option value="cron">Cron 表达式</option></select>
+  <div v-if="scheduleMode === 'daily'"><label for="task-times">每天执行时间 · 上海时区</label><input id="task-times" v-model="times" placeholder="09:00, 15:30" :disabled="pending" /><p class="footnote">多个时间用逗号分隔，最多 24 个。留空时仅手动运行。</p></div>
+  <div v-else><label for="task-cron">Cron 表达式 · 分 时 日 月 周</label><input id="task-cron" v-model="cron" maxlength="160" placeholder="0 9 * * 1-5" :disabled="pending" /><p class="footnote">支持 *、逗号、区间与步长；0 或 7 表示周日。不支持秒、英文名称、L、W、#。日或周以 * 开头（含 */步长）时，两字段须同时匹配；否则满足其一。</p><p class="notice">工作日 09:00：<code>0 9 * * 1-5</code>；每 30 分钟：<code>*/30 * * * *</code>；每月 1 日 09:00：<code>0 9 1 * *</code>。保存后请核对下一次计划。</p></div>
   <label class="checkbox-row"><input v-model="scheduleEnabled" type="checkbox" :disabled="pending || !original?.current_version" />开启后续定时{{ !original?.current_version ? '（上传脚本后可开启）' : '' }}</label></div>
   <div v-show="tab === 'parameters'"><p class="notice">定时运行使用这里的默认参数；手动运行可以只修改本轮副本。</p><ParameterEditor v-model="parameters" :disabled="pending" /></div>
   <p v-if="original" class="notice">修改只影响后续新建的运行；正在执行和已排队的轮次保留原配置。</p>

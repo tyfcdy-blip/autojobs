@@ -1,0 +1,74 @@
+{
+  "migration": "0004_account_ownership",
+  "restored_old_columns_match": true,
+  "restored_sequence_match": true,
+  "recovery_migration_old_columns_match": true,
+  "recovered_owner_counts": [
+    {
+      "unknown": false,
+      "count": 21
+    }
+  ],
+  "local_old_columns_match": true,
+  "backup_size": 102424,
+  "backup_sha256": "440cf18d3c59446376903e86d3e1ad2d8260a2870483a0d7bdba5fe90475776d",
+  "old_tables": {
+    "audit_events": {
+      "rows": 234,
+      "sha256": "b1ede0b4a1f3b60ab6ee0834e7ef5293abd8c8e88f5d41740548b4d365a9aeef"
+    },
+    "devices": {
+      "rows": 2,
+      "sha256": "406afd425baace6e0e00d271d63caa88f1280cd5eb4130483ec35431a504ddc3"
+    },
+    "login_buckets": {
+      "rows": 1,
+      "sha256": "9f2d8087e6610800e251e79ded04600f8705603e252c6f11817758129c7e4cb9"
+    },
+    "login_sessions": {
+      "rows": 25,
+      "sha256": "1ddd1a1814613cc6207ee98066c79359e4723701b4a3b415fcba8275d46af70c"
+    },
+    "mcp_tokens": {
+      "rows": 3,
+      "sha256": "b6ac8bd686dfacb1749c8410a95488df375d46c9583c3900aa3e16bab746ea6f"
+    },
+    "notification_channels": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "notifications": {
+      "rows": 19,
+      "sha256": "89b09b2c2787cc9ba151bc98b7065b9f9a2038a8bc55a2601972e1c90ecdd35d"
+    },
+    "pairing_codes": {
+      "rows": 5,
+      "sha256": "66cbaa43ecfb146be6fd217c46f26d8d526f5ecb29612e0484c92b5e4291ac4c"
+    },
+    "run_events": {
+      "rows": 118,
+      "sha256": "9807413a54b87d542ef48cba2f3d5b5a229a3896b85fdfc0a5c3773e5d132631"
+    },
+    "runs": {
+      "rows": 33,
+      "sha256": "c94042dccdda9de8c5e7b88e88a4b7bf97bc90a347dcf3ef25fad60e502403b4"
+    },
+    "task_versions": {
+      "rows": 22,
+      "sha256": "961b840ec842bee4053df1afe5b032fc478866c6cb2e7b8fc256842cd70f2cc9"
+    },
+    "tasks": {
+      "rows": 21,
+      "sha256": "6b408638d086ba75c0b78a0879b76be737b4d107ee43d54d7ca728ecec08de22"
+    },
+    "users": {
+      "rows": 2,
+      "sha256": "1657e91d91b4b3a8d3c52088bef402466911f0b7cf054c284dbab9cdc6c3e767"
+    },
+    "runs_sequence": [
+      33,
+      true
+    ]
+  },
+  "restore_scope": "隔离恢复数据和迁移；不包含生产ACL/宿主文件/服务恢复"
+}

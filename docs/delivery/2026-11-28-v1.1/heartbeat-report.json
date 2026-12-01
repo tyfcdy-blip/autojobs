@@ -1,0 +1,85 @@
+{
+  "work_package": "V11-01",
+  "status": "local_validation_passed",
+  "baseline": "d8c2458b6cec7db0acf929cb0848c3a900fb58a1",
+  "files": [
+    "apps/agent/src/autojobs_agent/status.py",
+    "apps/agent/src/autojobs_agent/cloud/reporter.py",
+    "apps/agent/src/autojobs_agent/cloud/connection_history.py",
+    "apps/agent/tests/test_heartbeat_resilience.py",
+    "apps/agent/tests/test_cloud_tls.py"
+  ],
+  "scope": "轻量心跳、未知占用保守报告、暂时初始化故障重试、有界脱敏连接历史；未改远程命令线程、业务进程或数据库",
+  "tests": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "114",
+    "time": "33.794",
+    "timestamp": "2026-11-28T15:26:02.638488+08:00",
+    "hostname": "JIE"
+  },
+  "commands": [
+    {
+      "command": "apps/agent/.venv/Scripts/python.exe -m ruff check --config apps/agent/pyproject.toml apps/agent/src/autojobs_agent/cloud/reporter.py apps/agent/src/autojobs_agent/cloud/connection_history.py apps/agent/src/autojobs_agent/status.py apps/agent/tests/test_heartbeat_resilience.py apps/agent/tests/test_cloud_tls.py",
+      "exit_code": 0
+    },
+    {
+      "command": "apps/agent/.venv/Scripts/python.exe -m mypy --config-file apps/agent/pyproject.toml apps/agent/src/autojobs_agent/cloud/reporter.py apps/agent/src/autojobs_agent/cloud/connection_history.py apps/agent/src/autojobs_agent/status.py",
+      "exit_code": 0,
+      "result": "3源文件通过"
+    },
+    {
+      "command": "$env:PYTHONUTF8='1'; apps/agent/.venv/Scripts/python.exe -m pytest apps/agent/tests/test_heartbeat_resilience.py apps/agent/tests/test_cloud_reporter.py apps/agent/tests/test_status.py apps/agent/tests/test_cloud_client.py apps/agent/tests/test_cloud_credentials.py apps/agent/tests/test_cloud_tls.py apps/agent/tests/test_cloud_prefix.py apps/agent/tests/test_windows_snapshot.py -q --junitxml=data/tmp/v11-heartbeat-tests.xml",
+      "exit_code": 0,
+      "passed": 114,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "git diff --check -- apps/agent/src/autojobs_agent/cloud/reporter.py apps/agent/src/autojobs_agent/status.py apps/agent/tests/test_cloud_tls.py",
+      "exit_code": 0
+    }
+  ],
+  "covered": [
+    "损坏execution/cloud旁路和旧结果不会阻断心跳",
+    "worker/活动账本/缺失账本失败时worker_online=false且不会改写本地占用",
+    "本地状态恢复、网络恢复、序号重同步、撤销停止",
+    "连接历史计数/UTC/恢复、128KiB轮转、拒绝原始URL与异常值",
+    "诊断磁盘失败仍发送心跳、固定日志去重",
+    "状态写入/客户端构造暂时故障无需重启恢复",
+    "本地超时监督不被网络阻塞、迟到响应不能覆盖关闭状态",
+    "TLS绑定CA、证书拒绝、设备前缀、受保护身份及Windows快照回归"
+  ],
+  "prior_attempts": [
+    {
+      "result": "首轮专门回归29通过",
+      "exit_code": 0
+    },
+    {
+      "result": "首次广回归110通过1失败；旧TLS测试提前stop后依赖初始化仍执行，已改为初始化后单轮退出，保持3处CA断言；新增已停止不能初始化用例",
+      "exit_code": 1
+    },
+    {
+      "result": "Ruff首轮2处新增测试import问题及一次既有TLS测试import顺序检查失败，已在限定文件修复复验",
+      "exit_code": 1
+    }
+  ],
+  "diagnostics": {
+    "current": "执行端state/connection-history.jsonl",
+    "previous": "执行端state/connection-history.jsonl.1",
+    "maximum_bytes_each": 131072,
+    "contains": "UTC、heartbeat通道、startup/heartbeat/local_snapshot阶段、固定错误码、异常类型、连续失败次数、首次失败/最近成功时间",
+    "excludes": "完整URL、Token、请求响应、原始异常文本、业务参数、设备身份"
+  },
+  "unverified": [
+    "两台执行电脑真实掉线根因及现场恢复",
+    "命令线程初始化失败恢复（本工作包不改该线程）",
+    "凭据读取失败/线程创建失败后的自动恢复：保留显式错误，需人工核实，不重新配对或静默放行",
+    "真实钉钉、云端部署、人工验收与CI"
+  ],
+  "independent_review": "由主线另行安排，不能将本记录当独立通过",
+  "production_actions": false,
+  "commit_or_push": false
+}
