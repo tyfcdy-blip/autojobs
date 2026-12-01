@@ -4,7 +4,7 @@
 
 ## 当前结论
 
-源码与独立单测未发现未关闭P0/P1；两组真实2.0→2.0.1连续升级/恢复演练证据已核证通过。本地r1包有条件通过，额外1.1直升2.0.1演练及最终暂存清单尚待核证；不能把本地容器结果当生产已升级。
+源码与独立单测未发现未关闭P0/P1；三组真实连续升级/恢复演练证据及最终暂存清单已核证通过。本地r1包技术门禁有条件通过，允许主线在用户既有授权内提交和推送；非功能P3空白问题已披露，生产操作仍以现场check及实际回执为准，不能把本地容器结果当生产已升级。
 
 ## 代码核对
 
@@ -41,6 +41,10 @@ uv run --project apps/backend --frozen ruff check config/deploy/upgrade_server.p
 
 此检查不声称自动化证明绝对没有秘密；最终暂存名单、大小与新生成证据仍需主线在commit前核验。用户已要求打包并同步GitHub，操作由主线执行。Git基准不代表已提交2.0，本轮共同提交既有2.0和2.0.1成果应如实注明。
 
+最终暂存再次核验：从`git cat-file --batch`直接读取458份暂存blob，而非假设工作区等于暂存区；实际私钥、GitHub/OpenAI/项目`ajm_`完整令牌、Fernet密文强特征无命中，禁止的私有data/tmp、压缩包、密钥及依赖目录路径无命中。125份本轮演练JSON（124份三场景及summary）均能解析。此数量对应本次清单核对时点，后续主线补入自身提交/推送记录须继续保持脱敏。
+
+`git diff --cached --check -- apps config scripts tests project.config.json`实际退出0。完整`git diff --cached --check`退出2，仅发现旧原始`backend-tests-initial.xml`失败堆栈行尾空白和五份已验证Skill素材的末尾空行；均无功能或秘密风险，作为P3保留原始证据/既有素材SHA，不伪报完整检查通过。非本轮业务逻辑失败，不需为格式改写原始历史数据。
+
 另实际使用图片查看工具逐一审看7份PNG：`2026-11-30-v2.0/screenshots/mcp-access-{desktop,mobile}.png`、`2026-12-01-account-permissions/account-management{,-mobile}.png`、同目录`local-accounts.png`、`local-member-tasks.png`、`member-tasks.png`。均未显示完整访问令牌、密码、Webhook或签名密钥；MCP列表仅有已撤销令牌短前缀、loopback测试地址，账号与任务内容为合成验收场景。此项为实际视觉核验，不由文本扫描推测。
 
 ## 真实演练证据核证
@@ -53,9 +57,10 @@ uv run --project apps/backend --frozen ruff check config/deploy/upgrade_server.p
 - 故障第一轮候选验证失败，诊断记录phase=recovered，原2.0入口可访问；第二轮开放API后注入心跳并触发故障，诊断实际recovery_blocked、心跳故障已消耗，recover仍拒绝，随后resume退出0并完成。没有自动回写数据库或用旧备份覆盖新心跳。
 - 两场景实际比较账号/任务API原值、旧渠道字段、配置文件及历史备份摘要、原库ACL和共享服务身份不变；MCP新delay与delete经实际HTTPS验证。备份恢复到独占新库实际执行并对照表/序列，原库未被恢复覆盖。跨库恢复使用no-owner/no-acl的边界沿用原恢复程序，不能扩大成跨主机所有者及授权已恢复。
 - 包使用Python3.6.15宿主、PostgreSQL17.11、Nginx1.31.1、Compose2.29.1的真实容器验证；实际生产CentOS7/Compose2.27.1没有本轮执行回执。
+- 额外直升场景实读`direct-r1/results.json`和`invocation.json`：exit0、passed/cleanup true、无cleanup_failures。harness `ec4957d61106b473b614ba824578d0c40bdfb5c425be7f99466eca196c60b67a`与实读`verify_v201_direct_upgrade.py`一致，manifest同r1。该程序沿用真实1.1→目标0004迁移验收，原账号/配对/任务/定时/环境/通知和恢复断言保留，仅在原渠道预期中增加默认300，并要求实际MCP26工具，未降低原业务字段比较。正常、故障、直升合计124份场景JSON，另有summary。
 
 ## 未验证与质量状态
 
-两组真实容器正常/故障恢复演练已核证；额外1.1直升及最终暂存清单尚待核证。实际CentOS7服务器、生产数据、真实群通知、人工验收、人工代码评审与CI未由本审查执行。当前本地技术门禁有条件通过，现场部署仍以实际check和执行回执为准，不能宣称生产已经升级。
+三组真实容器演练及最终暂存清单已核证。实际CentOS7服务器、生产数据、真实群通知、人工验收、人工代码评审与CI未由本审查执行；审查者未自行commit/push，也未假报GitHub同步成功。当前本地技术门禁有条件通过，现场部署仍以实际check和执行回执为准，不能宣称生产已经升级。
 
 Codex自检通过不等于开发自测确认、人工代码评审、CI验证或发布审批通过。
