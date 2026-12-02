@@ -1,4 +1,10 @@
-# AutoJobs 2.0.1 平台接口（保留1.1与执行端v0.3兼容）
+# AutoJobs 2.1 平台接口（保留执行端v0.3协议兼容）
+
+外部HTTP接入见[完整接口使用说明](../../docs/runbooks/external-api.md)。本版新增`/api/api-tokens`浏览器管理及`/api/open/v1`Bearer专用入口，API令牌与MCP/设备/网页登录用途隔离。API令牌支持已签发后编辑任务白名单/权限/名称/范围，省略expires_in_days保持原期限；scopes必须含runs:read，按需含runs:execute。每令牌白名单最多500，账号权限作为上限，撤销及账号变更立即校验。
+
+`POST /api/open/v1/tasks/{task_id}/runs`沿用RunInput与TaskParameter[]，202返回run_id等，request_id按令牌隔离幂等；已受理旧请求重试不创建新轮。GET `/runs/{run_id}`及`/runs/{run_id}/result`仅查询本令牌运行，移除白名单仍可读取历史。result未完成202、终态200，返回原ScriptOutcome并脱敏，不返回logs/完整参数/配置。status_url/result_url是相对API根地址的路径，不相对站点根，部署前缀由调用方配置API根保留。默认120次/分钟与20个未完成轮次上限。
+
+运行来源新增api/mcp，原manual/schedule保留；`GET /api/runs?source=api`支持四来源过滤，run_view新增api_token_id/external_request_id/api_token_name/requested_by_username（旧运行null）。来源服务端判定，历史manual不追溯伪改。迁移0005新增API表/Run关联与AuditEvent.details，保留旧列；令牌授权变更同事务记录before/after/added_task_ids/removed_task_ids且不记原文或摘要。存在API令牌或新API/MCP运行时拒绝破坏性降级；不能直接使用2.0.1升级包部署2.1。
 
 通知渠道新增 `offline_delay_seconds`：整数秒60至86400。创建省略默认300；更新省略保留旧策略；存量密文没有字段时默认300。GET/POST/PUT渠道响应包含该字段。通知发送及重试前检查对应失联事件仍有效；仅掉线引起的待核实通知延迟，在线执行端报告的待核实仍按原规则通知。
 

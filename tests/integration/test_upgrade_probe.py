@@ -367,61 +367,133 @@ def test_legacy_projection_preserves_unknown_columns_and_schema() -> None:
         def execute(self, statement, parameters=None):
             sql = str(statement)
             if "format_type(atttypid" in sql:
-                return [("id", "text", True), ("local_extra", "jsonb", False),
-                        ("role", "character varying(16)", True), ("is_active", "boolean", True)]
+                return [
+                    ("id", "text", True),
+                    ("local_extra", "jsonb", False),
+                    ("role", "character varying(16)", True),
+                    ("is_active", "boolean", True),
+                ]
             if "pg_index" in sql:
                 return SimpleNamespace(scalars=lambda: ["id"])
             seen.append(sql)
-            return contextlib.nullcontext(iter([('{"id":"a","local_extra":{"keep":true}}',)]))
+            return contextlib.nullcontext(
+                iter([('{"id":"a","local_extra":{"keep":true}}',)])
+            )
 
-    result = probe.table_snapshot(Connection(), "public", "users", 1, exclude=("role", "is_active"))
+    result = probe.table_snapshot(
+        Connection(), "public", "users", 1, exclude=("role", "is_active")
+    )
     assert 'SELECT "id","local_extra" FROM ONLY "public"."users"' in seen[0]
-    assert result["schema_sha256"] == probe.secret_digest({
-        "columns": [["id", "text", True], ["local_extra", "jsonb", False]],
-        "primary_key": ["id"],
-    })
+    assert result["schema_sha256"] == probe.secret_digest(
+        {
+            "columns": [["id", "text", True], ["local_extra", "jsonb", False]],
+            "primary_key": ["id"],
+        }
+    )
 
 
-def test_migration_snapshot_only_removes_known_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_migration_snapshot_only_removes_known_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     full = {
-        "revision": ["0004_account_ownership"],
-        "tables": {"users": {"sha256": "new-users"}, "tasks": {"sha256": "new-tasks"},
-                   "mcp_tokens": {"count": 0}, "alembic_version": {"schema_sha256": "same"},
-                   "unknown_extension": {"sha256": "untouched"}},
+        "revision": ["0005_external_api"],
+        "tables": {
+            "users": {"sha256": "member-unchanged"},
+            "tasks": {"sha256": "owner-unchanged"},
+            "runs": {"sha256": "new-runs"},
+            "audit_events": {"sha256": "new-audit"},
+            "api_tokens": {"count": 0},
+            "mcp_tokens": {"sha256": "existing-valid-token"},
+            "alembic_version": {"schema_sha256": "same"},
+            "unknown_extension": {"sha256": "untouched"},
+        },
         "sequences": {"runs_order_number_seq": "unchanged"},
-        "settings_sha256": "preserved", "environment_sha256": "preserved",
+        "settings_sha256": "preserved",
+        "environment_sha256": "preserved",
     }
+
     def projected(connection, schema, table, oid, *, exclude=()):
         assert schema == "public"
-        assert exclude == (("role", "is_active") if table == "users" else ("created_by",))
+        assert exclude == (
+            ("api_token_id", "external_request_id") if table == "runs" else ("details",)
+        )
         return {"sha256": "old-" + table}
 
     monkeypatch.setattr(probe, "table_snapshot", projected)
-    legacy = probe.legacy_snapshot(None, full, [(1, "users", "r"), (2, "tasks", "r")])
-    assert legacy["revision"] == ["0002_platform"]
-    assert legacy["tables"]["users"] == {"sha256": "old-users"}
-    assert legacy["tables"]["tasks"] == {"sha256": "old-tasks"}
-    assert legacy["tables"]["unknown_extension"] == full["tables"]["unknown_extension"]
+    legacy = probe.legacy_snapshot(
+        None, full, [(1, "runs", "r"), (2, "audit_events", "r")]
+    )
+    assert legacy["revision"] == ["0004_account_ownership"]
+    assert legacy["tables"]["runs"] == {"sha256": "old-runs"}
+    assert legacy["tables"]["audit_events"] == {"sha256": "old-audit_events"}
+    for name in ("users", "tasks", "mcp_tokens", "unknown_extension"):
+        assert legacy["tables"][name] == full["tables"][name]
     assert legacy["sequences"] == full["sequences"]
-    assert "mcp_tokens" not in legacy["tables"] and "mcp_tokens" in full["tables"]
-    assert full["tables"]["users"] == {"sha256": "new-users"}
+    assert "api_tokens" not in legacy["tables"] and "api_tokens" in full["tables"]
+    assert full["tables"]["runs"] == {"sha256": "new-runs"}
     assert legacy["tables"]["alembic_version"] == {
         "schema_sha256": "same",
-        **probe.fingerprint_rows(iter([('{"version_num":"0002_platform"}',)])),
+        **probe.fingerprint_rows(iter([('{"version_num":"0004_account_ownership"}',)])),
     }
 
 
-@pytest.mark.parametrize("tokens,changed,expected", [(False, False, True), (True, False, False),
-                                                    (False, True, False)])
-def test_migration_initial_blocks_any_added_data(tokens: bool, changed: bool, expected: bool) -> None:
+@pytest.mark.parametrize("changed", [False, True])
+def test_migration_initial_blocks_any_added_data(changed: bool) -> None:
     class Connection:
         def execute(self, statement):
             sql = str(statement)
-            if "mcp_tokens" in sql:
-                return SimpleNamespace(scalar_one=lambda: tokens)
-            assert "IS DISTINCT FROM" in sql and "count(DISTINCT event.actor_id) = 1" in sql
-            assert "role <> 'admin' OR NOT is_active" in sql
+            assert "public.api_tokens" in sql and "public.runs" in sql
+            assert "api_token_id IS NOT NULL OR external_request_id IS NOT NULL" in sql
+            assert "public.audit_events WHERE details IS NOT NULL" in sql
+            assert "mcp_tokens" not in sql and "users" not in sql
             return SimpleNamespace(scalar_one=lambda: changed)
 
-    assert probe.migration_initial(Connection(), ["0004_account_ownership"]) is expected
-    assert probe.migration_initial(Connection(), ["0003_mcp_tokens"]) is (not tokens)
+    assert probe.migration_initial(Connection(), ["0005_external_api"]) is (not changed)
+
+
+@pytest.mark.parametrize(
+    "revision",
+    ["0002_platform", "0003_mcp_tokens", "0004_account_ownership", "unknown"],
+)
+def test_migration_initial_rejects_other_revisions(revision: str) -> None:
+    with pytest.raises(probe.ProbeError, match="UNSUPPORTED_MIGRATION_REVISION"):
+        probe.migration_initial(None, [revision])
+
+
+def test_settings_normalization_ignores_only_new_api_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    previous = {
+        "database_url": SecretStr("synthetic-url"),
+        "heartbeat_interval_seconds": 15,
+        "future_extension": {"preserved": True},
+    }
+    target = {**previous, "api_rate_limit_per_minute": 120, "api_max_pending_runs": 20}
+    old_settings = SimpleNamespace(model_dump=lambda: previous)
+    new_settings = SimpleNamespace(model_dump=lambda: target)
+    assert probe.settings_digest(old_settings) == probe.settings_digest(new_settings)
+    assert probe.api_settings_digest(old_settings) is None
+    original_api = probe.api_settings_digest(new_settings)
+    target["api_rate_limit_per_minute"] = 240
+    assert probe.settings_digest(old_settings) == probe.settings_digest(new_settings)
+    assert probe.api_settings_digest(new_settings) != original_api
+    target["future_extension"] = {"preserved": False}
+    assert probe.settings_digest(old_settings) != probe.settings_digest(new_settings)
+    before = probe.environment_digest()
+    monkeypatch.setenv("AUTOJOBS_API_RATE_LIMIT_PER_MINUTE", "300")
+    assert before != probe.environment_digest()
+
+
+@pytest.mark.parametrize(
+    "missing", ["api_tokens", "runs", "audit_events", "alembic_version"]
+)
+def test_projection_rejects_missing_migration_table(missing: str) -> None:
+    tables = {
+        name: {}
+        for name in ("api_tokens", "runs", "audit_events", "alembic_version")
+        if name != missing
+    }
+    with pytest.raises(probe.ProbeError, match="MIGRATION_TABLE_MISSING"):
+        probe.legacy_snapshot(
+            None, {"revision": ["0005_external_api"], "tables": tables}, []
+        )

@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "stdout": "升级状态：complete\n备份目录：/var/lib/docker/volumes/autojobs-install-check-7e495024029f-files/_data/release/.autojobs-upgrade/020897c5c4b84107be6d77ef387f43b3\n",
+  "stderr": ""
+}

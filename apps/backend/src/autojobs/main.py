@@ -12,8 +12,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from autojobs.api.account_routes import router as account_router
+from autojobs.api.api_token_routes import router as api_token_router
 from autojobs.api.mcp_token_routes import router as mcp_token_router
 from autojobs.api.middleware import RequestBoundary
+from autojobs.api.open_routes import router as open_api_router
 from autojobs.api.operation_routes import router as operation_router
 from autojobs.api.routes import router
 from autojobs.api.task_deletion_routes import router as task_deletion_router
@@ -46,7 +48,7 @@ def create_app(
 
     app = FastAPI(
         title="AutoJobs M1A",
-        version="2.0.1",
+        version="2.1.0",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -86,6 +88,8 @@ def create_app(
     app.include_router(task_deletion_router)
     app.include_router(mcp_token_router)
     app.include_router(account_router)
+    app.include_router(api_token_router)
+    app.include_router(open_api_router)
     from autojobs.mcp_bridge import McpDispatcher
 
     app.mount("/api/mcp", McpDispatcher())

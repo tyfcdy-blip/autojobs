@@ -196,10 +196,11 @@ def list_runs(
     task_id: DeviceId | None = None,
     state: str | None = None,
     operation: str | None = None,
+    source: Literal["manual", "schedule", "mcp", "api"] | None = None,
 ) -> dict[str, Any]:
     visible = run_visible(user)
     query, count = select(Run).where(visible), select(func.count(Run.id)).where(visible)
-    for column, value in ((Run.task_id, task_id), (Run.state, state), (Run.operation, operation)):
+    for column, value in ((Run.task_id, task_id), (Run.state, state), (Run.operation, operation), (Run.source, source)):
         if value is not None:
             query, count = query.where(column == value), count.where(column == value)
     records = db.scalars(

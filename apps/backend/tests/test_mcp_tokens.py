@@ -213,12 +213,15 @@ def test_migration_downgrade_keeps_existing_business(client: TestClient, app: Fa
     assert client.post(f"/api/notifications/channels/{channel['id']}/test", json={}).status_code == 201
     created = token(client)
     assert client.post(f"/api/mcp-tokens/{created['record']['id']}/revoke", json={}).status_code == 200
-    tables = {name: table for name, table in Base.metadata.tables.items() if name != "mcp_tokens"}
+    tables = {name: table for name, table in Base.metadata.tables.items()
+              if name not in {"mcp_tokens", "api_tokens"}}
 
     def snapshot() -> dict[str, list[Any]]:
         with app.state.database.sessions() as db:
             # 本用例证明0002原有业务列和序列无变化；0004新增列由专门迁移用例验证。
-            introduced = {"users": {"role", "is_active"}, "tasks": {"created_by"}}
+            introduced = {"users": {"role", "is_active"}, "tasks": {"created_by"},
+                          "runs": {"api_token_id", "external_request_id"},
+                          "audit_events": {"details"}}
             rows = {name: sorted(db.execute(select(*[
                 column for column in table.columns
                 if column.name not in introduced.get(name, set())

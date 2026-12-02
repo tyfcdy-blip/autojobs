@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     notification_key: SecretStr | None = None
     control_interval_seconds: float = Field(default=2, ge=0.1, le=60)
     environment_timeout_seconds: int = Field(default=900, ge=10, le=7200)
+    api_rate_limit_per_minute: int = Field(default=120, ge=1, le=10000)
+    api_max_pending_runs: int = Field(default=20, ge=1, le=1000)
 
     @field_validator("database_url")
     @classmethod

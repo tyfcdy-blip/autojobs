@@ -20,8 +20,8 @@ from install_container import BootstrapError, clean_environment, plain_path
 
 DOCKER = ["docker", "--host=unix:///var/run/docker.sock"]
 SERVICES = ("autojobs-api", "autojobs-control")
-SOURCE_REVISION = "0002_platform"
-TARGET_REVISION = "0004_account_ownership"
+SOURCE_REVISION = "0004_account_ownership"
+TARGET_REVISION = "0005_external_api"
 SNAPSHOT_KEYS = (
     "snapshot_version",
     "identity",

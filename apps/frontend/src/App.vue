@@ -8,6 +8,7 @@ import TaskOverview from './components/TaskOverview.vue';
 import TasksPage from './components/TasksPage.vue';
 import RunsPage from './components/RunsPage.vue';
 import NotificationsPage from './components/NotificationsPage.vue';
+import ApiAccessPage from './components/ApiAccessPage.vue';
 import McpAccessPage from './components/McpAccessPage.vue';
 import AccountsPage from './components/AccountsPage.vue';
 import { accountRoleLabels } from './accountContracts';
@@ -15,7 +16,7 @@ import type { ScheduleFilter } from './taskForm';
 import './platform.css';
 
 const user = ref<Session['user'] | null>(null), checking = ref(true), sessionError = ref(''), notice = ref(''), logoutPending = ref(false), logoutError = ref('');
-const sections = { overview: '总览', tasks: '任务管理', devices: '执行电脑', runs: '运行记录', environments: '环境管理', notifications: '通知中心', mcp: 'MCP 接入', accounts: '账号管理' };
+const sections = { overview: '总览', tasks: '任务管理', devices: '执行电脑', runs: '运行记录', environments: '环境管理', notifications: '通知中心', mcp: 'MCP 接入', api: 'API 接入', accounts: '账号管理' };
 const navigation = computed(() => Object.entries(sections).filter(([key]) => key !== 'accounts' || user.value?.role === 'admin') as [keyof typeof sections, string][]);
 const section = ref<keyof typeof sections>('overview');
 const initialSchedule = ref<ScheduleFilter>('all');
@@ -56,6 +57,7 @@ onBeforeUnmount(() => { sessionController?.abort(); logoutController?.abort(); a
         <TasksPage v-else-if="section === 'tasks' || section === 'environments'" :key="section" :api="api" :environment-only="section === 'environments'" :initial-schedule="initialSchedule" />
         <RunsPage v-else-if="section === 'runs'" :api="api" />
         <NotificationsPage v-else-if="section === 'notifications'" :api="api" :can-manage="user.role === 'admin'" />
+        <ApiAccessPage v-else-if="section === 'api'" :api="api" :user="user" />
         <McpAccessPage v-else-if="section === 'mcp'" :api="api" :user="user" />
         <AccountsPage v-else-if="section === 'accounts' && user.role === 'admin'" :api="api" :current-user-id="user.id" />
       </main>

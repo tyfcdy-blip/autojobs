@@ -1,0 +1,12 @@
+{
+  "version": "2.1.0",
+  "passed": 186,
+  "files": 16,
+  "typecheck_exit": 0,
+  "build_exit": 0,
+  "files_sha256": {
+    "index.html": "6fb1b54466e26ef056dcac771d3328800ce14e445a231f29bcb75484d98ddd52",
+    "assets/index-D0EFQB3l.css": "53b3d7e8d3d87d7d73ff847fdd73abf853d7b407355cf743a94768f3b0b74e41",
+    "assets/index-DMOpHhkb.js": "d3a5f691a09e380c3ef7b43dc872b6f3ae789180c527590638752ee106cf3ac3"
+  }
+}

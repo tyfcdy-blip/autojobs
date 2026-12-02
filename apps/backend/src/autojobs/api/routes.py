@@ -46,7 +46,7 @@ def admin(request: Request, db: DatabaseSession) -> Actor:
     if type(principal) is mcp_tokens.McpPrincipal:
         required = mcp_tokens.required_scope(request.method, request.url.path.removeprefix("/api"))
         record, user = mcp_tokens.authenticate(db, principal, instant(request), required)
-        return Actor(user, mcp_tokens.data_scope(record), record.id)
+        return Actor(user, mcp_tokens.data_scope(record), record.id, source="mcp")
     # 账号变更在独占管理锁内重验会话，避免两个管理员互改时共享行锁升级死锁。
     management_write = request.url.path.startswith("/api/accounts") and request.method != "GET"
     return as_actor(auth.authenticate(db, request.cookies.get(auth.COOKIE_NAME), instant(request),

@@ -13,3 +13,5 @@ export function runTone(state: string) {
 export const operationLabels: Record<string, string> = { run: '脚本运行', check: '环境检查', prepare: '环境准备' };
 export const stoppable = ['starting', 'running', 'stopping', 'reconciling'];
 export function displayJson(value: unknown): string { return value == null ? '尚无返回内容' : JSON.stringify(value, null, 2); }
+
+export const sourceLabels: Record<string, string> = { manual: '手动触发', schedule: '定时触发', mcp: 'MCP 调用', api: 'API 调用' };

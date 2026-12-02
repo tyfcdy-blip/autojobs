@@ -16,6 +16,7 @@ class Actor:
     user: User
     data_scope: Literal["personal", "platform"]
     token_id: str | None = None
+    source: Literal["manual", "mcp", "api"] = "manual"
 
     @property
     def id(self) -> str:

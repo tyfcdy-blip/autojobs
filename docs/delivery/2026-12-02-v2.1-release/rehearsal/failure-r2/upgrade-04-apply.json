@@ -1,0 +1,5 @@
+{
+  "exit_code": 1,
+  "stdout": "升级状态：complete\n备份目录：/var/lib/docker/volumes/autojobs-install-check-86111c311577-files/_data/release/.autojobs-upgrade/1ee38e994f5646f299b1791e999e8b6d\n",
+  "stderr": "升级操作未完成：仍有运行、排队或待核实轮次；先处理完成，定时开关不必修改。\n"
+}

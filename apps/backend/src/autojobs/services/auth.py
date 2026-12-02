@@ -5,6 +5,7 @@ import hmac
 import re
 import secrets
 from datetime import datetime, timedelta
+from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -37,8 +38,11 @@ def audit(
     action: str,
     actor_id: str | None = None,
     target_id: str | None = None,
+    *,
+    details: dict[str, Any] | None = None,
 ) -> None:
-    db.add(AuditEvent(occurred_at=now, actor_id=actor_id, action=action, target_id=target_id))
+    db.add(AuditEvent(occurred_at=now, actor_id=actor_id, action=action, target_id=target_id,
+                      details=details))
 
 
 def validate_account_password(username: str, password: str) -> None:

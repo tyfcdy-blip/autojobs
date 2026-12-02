@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "prompts": 0,
+  "output": "[引导] 校验通过；导入包内运行镜像，不安装或升级系统 Python。\r\n[引导] 容器运行时与 Docker/Compose 检查通过，进入原安装器。\r\n本目录已安装完成；未重复修改。可运行status查看，或start启动调度。\r\n旧系统后续命令请使用：bash install-container.sh start / status / rollback。\r\n"
+}

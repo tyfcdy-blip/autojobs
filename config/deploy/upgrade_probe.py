@@ -54,6 +54,29 @@ def environment_digest() -> str:
     )
 
 
+# 仅这两个2.1新增Settings默认值不属于旧镜像的配置合同；环境原文摘要仍完整保护。
+API_SETTING_FIELDS = frozenset({"api_rate_limit_per_minute", "api_max_pending_runs"})
+
+
+def settings_digest(settings: Any) -> str:
+    return secret_digest(
+        {
+            key: value
+            for key, value in settings.model_dump().items()
+            if key not in API_SETTING_FIELDS
+        }
+    )
+
+
+def api_settings_digest(settings: Any) -> str | None:
+    values = {
+        key: value
+        for key, value in settings.model_dump().items()
+        if key in API_SETTING_FIELDS
+    }
+    return secret_digest(values) if values else None
+
+
 def fingerprint_rows(rows: Iterable[Any]) -> dict[str, Any]:
     checksum = hashlib.sha256()
     count = 0
@@ -231,59 +254,49 @@ def validate_records(connection: Any, settings: Any) -> dict[str, int]:
 
 
 def migration_initial(connection: Any, revisions: list[str]) -> bool:
-    """确认新增数据仍为迁移初始态，不能把新增令牌或人工归属修改忽略掉。"""
+    """只校验本轮API新增状态，不限制原成员账号、任务归属或MCP令牌。"""
     from sqlalchemy import text
 
-    if connection.execute(
-        text("SELECT EXISTS(SELECT 1 FROM public.mcp_tokens)")
-    ).scalar_one():
-        return False
-    if revisions == ["0003_mcp_tokens"]:
-        return True
-    if revisions != ["0004_account_ownership"]:
+    if revisions != ["0005_external_api"]:
         raise ProbeError("UNSUPPORTED_MIGRATION_REVISION")
-    invalid = connection.execute(
+    changed = connection.execute(
         text("""
-        WITH evidence AS (
-            SELECT task.id, min(event.actor_id) AS actor_id
-            FROM public.tasks AS task JOIN public.audit_events AS event
-              ON event.target_id = task.id AND event.action = 'task_saved'
-             AND event.occurred_at = task.created_at
-            JOIN public.users AS account ON account.id = event.actor_id
-            GROUP BY task.id HAVING count(DISTINCT event.actor_id) = 1
-        )
-        SELECT EXISTS(SELECT 1 FROM public.users WHERE role <> 'admin' OR NOT is_active)
-          OR EXISTS(
-            SELECT 1 FROM public.tasks AS task LEFT JOIN evidence ON task.id=evidence.id
-            WHERE task.created_by IS DISTINCT FROM evidence.actor_id
-          )
+        SELECT EXISTS(SELECT 1 FROM public.api_tokens)
+          OR EXISTS(SELECT 1 FROM public.runs
+                    WHERE api_token_id IS NOT NULL OR external_request_id IS NOT NULL)
+          OR EXISTS(SELECT 1 FROM public.audit_events WHERE details IS NOT NULL)
     """)
     ).scalar_one()
-    return not invalid
+    return not changed
 
 
 def legacy_snapshot(
     connection: Any, result: dict[str, Any], relations: list[Any]
 ) -> dict[str, Any]:
-    """构造 0002 的全量旧字段视图；原始完整快照仍保留用于开放后的变化检测。"""
+    """投影到0004的全部旧列；未知扩展列、原MCP和账号权限仍逐字核对。"""
+    if result["revision"] != ["0005_external_api"]:
+        raise ProbeError("UNSUPPORTED_MIGRATION_REVISION")
     tables = dict(result["tables"])
-    if "mcp_tokens" not in tables or "alembic_version" not in tables:
+    required = {"api_tokens", "runs", "audit_events", "alembic_version"}
+    if not required <= tables.keys():
         raise ProbeError("MIGRATION_TABLE_MISSING")
-    del tables["mcp_tokens"]
-    if result["revision"] == ["0004_account_ownership"]:
-        projections = {"users": ("role", "is_active"), "tasks": ("created_by",)}
-        for oid, name, kind in relations:
-            if kind != "S" and name in projections:
-                tables[name] = table_snapshot(
-                    connection, "public", name, oid, exclude=projections[name]
-                )
-    # alembic_version 只允许受支持的单一版本，转换其行内容，不忽略表结构变更。
+    del tables["api_tokens"]
+    projections = {
+        "runs": ("api_token_id", "external_request_id"),
+        "audit_events": ("details",),
+    }
+    for oid, name, kind in relations:
+        if kind != "S" and name in projections:
+            tables[name] = table_snapshot(
+                connection, "public", name, oid, exclude=projections[name]
+            )
+    # 不忽略alembic表结构，仅将唯一受支持的版本行映射为迁移前内容。
     revision_table = dict(tables["alembic_version"])
     revision_table.update(
-        fingerprint_rows(iter([('{"version_num":"0002_platform"}',)]))
+        fingerprint_rows(iter([('{"version_num":"0004_account_ownership"}',)]))
     )
     tables["alembic_version"] = revision_table
-    return {**result, "revision": ["0002_platform"], "tables": tables}
+    return {**result, "revision": ["0004_account_ownership"], "tables": tables}
 
 
 def snapshot(*, validate: bool = False) -> dict[str, Any]:
@@ -353,14 +366,17 @@ def snapshot(*, validate: bool = False) -> dict[str, Any]:
                 "tables": tables,
                 "sequences": sequences,
                 "active_runs": active,
-                "settings_sha256": secret_digest(settings.model_dump()),
+                "settings_sha256": settings_digest(settings),
                 "environment_sha256": environment_digest(),
             }
-            if revisions in (["0003_mcp_tokens"], ["0004_account_ownership"]):
+            if revisions == ["0005_external_api"]:
                 result["legacy_snapshot"] = legacy_snapshot(
                     connection, result, relations
                 )
                 result["migration_initial"] = migration_initial(connection, revisions)
+            api_policy = api_settings_digest(settings)
+            if api_policy is not None:
+                result["api_settings_sha256"] = api_policy
             if validate:
                 result["validation"] = validate_records(connection, settings)
             return result
@@ -386,12 +402,12 @@ def guarded_migrate(expected: dict[str, Any]) -> dict[str, Any]:
     settings = Settings()
     if (
         settings.database_schema != "public"
-        or secret_digest(settings.model_dump()) != expected["settings_sha256"]
+        or settings_digest(settings) != expected["settings_sha256"]
         or environment_digest() != expected["environment_sha256"]
     ):
         raise ProbeError("MIGRATION_SETTINGS_CHANGED")
     configuration = migration_config(settings)
-    target = "0004_account_ownership"
+    target = "0005_external_api"
     if ScriptDirectory.from_config(configuration).get_heads() != [target]:
         raise ProbeError("MIGRATION_TARGET_MISMATCH")
     database = Database(settings)
@@ -418,7 +434,7 @@ def guarded_migrate(expected: dict[str, Any]) -> dict[str, Any]:
                     )
                 ).scalars()
             )
-            if revisions not in (["0002_platform"], ["0003_mcp_tokens"], [target]):
+            if revisions not in (["0004_account_ownership"], [target]):
                 raise ProbeError("MIGRATION_SOURCE_MISMATCH")
             configuration.attributes["connection"] = connection
             command.upgrade(configuration, target)

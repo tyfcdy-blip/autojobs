@@ -73,7 +73,7 @@ def test_identity_rejects_other_project_database():
             "schema": "public",
             "comment": "autojobs-install:fixture",
         },
-        "revision": ["0002_platform"],
+        "revision": [support.SOURCE_REVISION],
     }
     support.identity(valid, "fixture")
     for key in valid["identity"]:
@@ -830,7 +830,11 @@ def migration_snapshots():
             },
             "revision": [support.SOURCE_REVISION],
             "active_runs": 0,
-            "tables": {"users": "old-users", "tasks": "old-tasks"},
+            "tables": {
+                "users": "existing-admin-and-member",
+                "tasks": "existing-owned-tasks",
+                "mcp_tokens": "existing-valid-and-revoked-tokens",
+            },
             "settings_sha256": "original-settings",
             "environment_sha256": "original-environment",
         }
@@ -840,9 +844,10 @@ def migration_snapshots():
         {
             "revision": [support.TARGET_REVISION],
             "tables": {
-                "users": "migrated-users",
-                "tasks": "migrated-tasks",
-                "mcp_tokens": "empty",
+                "users": "existing-admin-and-member",
+                "tasks": "existing-owned-tasks",
+                "mcp_tokens": "existing-valid-and-revoked-tokens",
+                "api_tokens": "empty",
             },
             "legacy_snapshot": copy.deepcopy(frozen),
             "migration_initial": True,
@@ -1084,9 +1089,7 @@ def migration_resume(tmp_path, monkeypatch, container):
     return installed, bundle, record, migrated, commands
 
 
-@pytest.mark.parametrize(
-    "revision", [support.SOURCE_REVISION, "0003_mcp_tokens", support.TARGET_REVISION]
-)
+@pytest.mark.parametrize("revision", [support.SOURCE_REVISION, support.TARGET_REVISION])
 def test_migration_resume_continues_known_revision_without_replacing_frozen_evidence(
     monkeypatch, migration_resume, revision
 ):
@@ -1146,7 +1149,7 @@ def test_opened_migration_resume_preserves_new_data_and_does_not_remigrate(
         record["resumed_snapshot"]["legacy_snapshot"]["tables"]["users"]
         == "new-business-write"
     )
-    assert record["frozen"]["tables"]["users"] == "old-users"
+    assert record["frozen"]["tables"]["users"] == "existing-admin-and-member"
 
 
 @pytest.fixture
@@ -1249,6 +1252,7 @@ def test_supported_source_accepts_only_explicit_known_schema(revision):
     "revision",
     [
         [],
+        ["0002_platform"],
         ["0003_mcp_tokens"],
         ["unknown"],
         [support.SOURCE_REVISION, support.TARGET_REVISION],
@@ -1257,6 +1261,30 @@ def test_supported_source_accepts_only_explicit_known_schema(revision):
 def test_supported_source_rejects_ambiguous_or_partial_schema(revision):
     with pytest.raises(support.UpgradeError, match="支持"):
         upgrade.supported_source({"revision": revision}, "fixture")
+
+
+@pytest.mark.parametrize("table", ["users", "tasks", "mcp_tokens"])
+def test_v21_migration_keeps_existing_ownership_and_mcp_records(table):
+    frozen, migrated = migration_snapshots()
+    record = {"installation_id": "fixture", "frozen": frozen}
+    upgrade.verify_migrated(record, migrated)
+    migrated["legacy_snapshot"]["tables"][table] = "unapproved-write"
+    with pytest.raises(support.UpgradeError, match="摘要"):
+        upgrade.verify_migrated(record, migrated)
+
+
+def test_v21_resume_rejects_obsolete_intermediate_revision(
+    migration_resume, monkeypatch
+):
+    installed, bundle, record, migrated, commands = migration_resume
+    migrated["revision"] = ["0003_mcp_tokens"]
+    monkeypatch.setattr(
+        upgrade, "probe", lambda *args, **kwargs: copy.deepcopy(migrated)
+    )
+    with pytest.raises(support.UpgradeError, match="保持冻结"):
+        upgrade.resume(installed, bundle, record)
+    assert record["phase"] == "migration_blocked"
+    assert "migrate" not in commands and "create" not in commands
 
 
 def test_proxy_state_carries_completed_digest_without_rewriting_installation(tmp_path):

@@ -1,0 +1,9 @@
+{
+  "fault_consumed": true,
+  "blocked_phase": "migration_blocked",
+  "revision_before_resume": "0005_external_api",
+  "services_frozen": true,
+  "recover_refused_downgrade": true,
+  "resumed_phase": "complete",
+  "original_backup_retained": true
+}

@@ -28,7 +28,7 @@ def test_migration_uses_supplied_connection_and_external_transaction(config: Set
         with database.engine.connect() as connection:
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0004_account_ownership"
+                == "0005_external_api"
             )
         with database.engine.begin() as connection:
             configuration = migration_config(config)

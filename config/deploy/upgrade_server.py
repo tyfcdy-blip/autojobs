@@ -153,7 +153,9 @@ def expected_files(installed: Path, override: Optional[Path]) -> List[str]:
 def supported_source(snapshot: Dict[str, Any], installation_id: str) -> str:
     revisions = snapshot.get("revision")
     if revisions not in ([SOURCE_REVISION], [TARGET_REVISION]):
-        raise UpgradeError("源数据库版本不在本升级包支持的0002/0004范围。")
+        raise UpgradeError(
+            "源数据库版本不在本升级包支持的0004/0005范围；旧版请先使用2.0.1升级包。"
+        )
     revision = revisions[0]
     identity(snapshot, installation_id, revision)
     return revision
@@ -579,7 +581,7 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             raise UpgradeError("启动后的镜像身份不匹配。")
         stage(installed, record, "complete")
         print(
-            "升级完成：原配置与数据库完整性检查通过，钉钉配置可解密；原定时已由新调度继续管理。",
+            "2.1升级完成：原配置与数据库完整性检查通过，钉钉配置可解密；原定时已由新调度继续管理。",
             flush=True,
         )
         print("备份目录：" + str(transaction), flush=True)
@@ -799,7 +801,7 @@ def resume_migration(
             expected_image=candidate_id,
         )
         revisions = current["revision"]
-        if revisions not in ([SOURCE_REVISION], ["0003_mcp_tokens"], [TARGET_REVISION]):
+        if revisions not in ([SOURCE_REVISION], [TARGET_REVISION]):
             raise UpgradeError("中断后的数据库版本不在本次迁移链中。")
         identity(current, record["installation_id"], revisions[0])
         opened = record.get("api_was_opened", False)
@@ -876,7 +878,7 @@ def resume_migration(
             ensure_runtime_preserved(record["old_runtime"][service], final[service])
         stage(installed, record, "complete")
         print(
-            "已继续完成2.0迁移与升级；原配置及已有新数据保留，未降级或覆盖数据库。",
+            "已继续完成2.1迁移与升级；原配置及已有新数据保留，未降级或覆盖数据库。",
             flush=True,
         )
     except (BootstrapError, OSError, ValueError, KeyError, TypeError):

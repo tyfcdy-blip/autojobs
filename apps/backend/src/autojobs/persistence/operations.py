@@ -53,6 +53,7 @@ class Run(Base):
     __tablename__ = "runs"
     __table_args__ = (
         UniqueConstraint("task_id", "scheduled_for"),
+        UniqueConstraint("api_token_id", "external_request_id", name="uq_runs_api_request"),
         Index(
             "uq_runs_active_device",
             "device_id",
@@ -70,6 +71,8 @@ class Run(Base):
     operation: Mapped[str] = mapped_column(String(16))
     state: Mapped[str] = mapped_column(String(24), index=True)
     source: Mapped[str] = mapped_column(String(16))
+    api_token_id: Mapped[str | None] = mapped_column(ForeignKey("api_tokens.id"), index=True)
+    external_request_id: Mapped[str | None] = mapped_column(String(128))
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

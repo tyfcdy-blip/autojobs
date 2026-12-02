@@ -1,0 +1,22 @@
+{
+  "old_new_images_real": true,
+  "network_disabled": true,
+  "schema_or_database_not_accessed": true,
+  "settings_comparison": {
+    "source": {
+      "settings_fields": 13,
+      "api_policy_present": false,
+      "normalized_sha256": "d7906a21296ad87cc9d4c6274007b01ebe374e6c4b91c8a73f7bc668b9a52494",
+      "new_api_model_imported": false
+    },
+    "target": {
+      "settings_fields": 15,
+      "api_policy_present": true,
+      "normalized_sha256": "d7906a21296ad87cc9d4c6274007b01ebe374e6c4b91c8a73f7bc668b9a52494",
+      "new_api_model_imported": false
+    }
+  },
+  "probe_source_sha256": "1814cf7d66acb776030285465a023c97f49c663c8fc38f844830a82ec0da07b8",
+  "candidate_bytes_match": true,
+  "exit_code": 0
+}

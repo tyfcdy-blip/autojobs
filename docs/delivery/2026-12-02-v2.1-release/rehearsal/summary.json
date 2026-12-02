@@ -1,0 +1,26 @@
+{
+  "normal": {
+    "exit_code": 0,
+    "passed": true,
+    "cleanup": true,
+    "evidence_json_files": 51,
+    "harness_sha256": "8290bc725eabfd91cfdbd2b7a1dcf0f15d22dec9a704185305b0236616ed51e0",
+    "manifest_sha256": "6026f45602bfe067a8828c9e2a91d607ef4052308f4a6283edd8f83005c98e33"
+  },
+  "failure": {
+    "exit_code": 0,
+    "passed": true,
+    "cleanup": true,
+    "evidence_json_files": 58,
+    "harness_sha256": "8290bc725eabfd91cfdbd2b7a1dcf0f15d22dec9a704185305b0236616ed51e0",
+    "manifest_sha256": "6026f45602bfe067a8828c9e2a91d607ef4052308f4a6283edd8f83005c98e33"
+  },
+  "target-change": {
+    "exit_code": 0,
+    "passed": true,
+    "cleanup": true,
+    "evidence_json_files": 55,
+    "harness_sha256": "8290bc725eabfd91cfdbd2b7a1dcf0f15d22dec9a704185305b0236616ed51e0",
+    "manifest_sha256": "6026f45602bfe067a8828c9e2a91d607ef4052308f4a6283edd8f83005c98e33"
+  }
+}

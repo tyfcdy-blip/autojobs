@@ -1,0 +1,58 @@
+[
+  {
+    "arguments": [
+      "uv",
+      "run",
+      "--project",
+      "apps/backend",
+      "--frozen",
+      "ruff",
+      "check",
+      "tests/integration/verify_v21_upgrade.py"
+    ],
+    "exit_code": 0,
+    "stdout": "All checks passed!\n",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "uv",
+      "run",
+      "--project",
+      "apps/backend",
+      "--frozen",
+      "ruff",
+      "format",
+      "--check",
+      "tests/integration/verify_v21_upgrade.py"
+    ],
+    "exit_code": 0,
+    "stdout": "1 file already formatted\n",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "python",
+      "-m",
+      "py_compile",
+      "tests/integration/verify_v21_upgrade.py"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "git",
+      "-c",
+      "core.safecrlf=false",
+      "diff",
+      "--check",
+      "--",
+      "tests/integration/verify_v21_upgrade.py"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

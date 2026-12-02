@@ -49,6 +49,7 @@ def run_message(
     result: dict[str, Any] | None,
     error_code: str | None,
 ) -> str:
+    source_name = {"schedule": "定时", "manual": "手动", "api": "API", "mcp": "MCP"}.get(source, source)
     status = STATE_NAMES.get(state, state)
     heading = "任务完成" if state == "succeeded" else "任务异常"
     lines = [
@@ -57,7 +58,7 @@ def run_message(
         f"- **任务：** {literal(task_name, 80)}",
         f"- **执行电脑：** {literal(device_name, 80)}",
         f"- **时间：** {now.astimezone(SHANGHAI).strftime('%Y-%m-%d %H:%M:%S')}（上海）",
-        f"- **触发：** {'定时' if source == 'schedule' else '手动'} / "
+        f"- **触发：** {source_name} / "
         f"{'环境准备' if operation == 'prepare' else '脚本运行'}",
         f"- **运行编号：** {literal(run_id, 128)}",
         "",

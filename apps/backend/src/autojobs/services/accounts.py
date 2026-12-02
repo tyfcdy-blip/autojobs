@@ -7,6 +7,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from autojobs.errors import ServiceError
+from autojobs.persistence.api_tokens import ApiToken
 from autojobs.persistence.mcp_tokens import McpToken
 from autojobs.persistence.models import LoginSession, User
 from autojobs.services import auth
@@ -48,6 +49,8 @@ def revoke_access(db: Session, identifier: str, now: datetime) -> None:
         LoginSession.revoked_at.is_(None)).values(revoked_at=now))
     db.execute(update(McpToken).where(McpToken.created_by == identifier,
         McpToken.revoked_at.is_(None)).values(revoked_at=now))
+    db.execute(update(ApiToken).where(ApiToken.created_by == identifier,
+        ApiToken.revoked_at.is_(None)).values(revoked_at=now))
 
 
 def change(

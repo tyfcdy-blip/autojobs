@@ -1,5 +1,9 @@
 # autojobs 自动化脚本控制中台
 
+2.1 开发新增[外部 HTTP API](docs/runbooks/external-api.md)：带独立API令牌触发任务并查询结果，已签发令牌可编辑任务白名单，运行记录区分手动/定时/API/MCP。实现与验证见[本轮报告](docs/delivery/2026-12-02-v2.1-api/report.md)。需要新增0005迁移，现有实例尚未自动更新。
+
+2.1保留配置发布：[服务器更新命令](docs/runbooks/v2.1-production-upgrade.md)、[发布与恢复验证记录](docs/delivery/2026-12-02-v2.1-release/report.md)。本版从已有2.0/2.0.1更新，源码交付分支为`codex/v2.1`，正式推送和生产执行以最终回执为准。
+
 2.0.1 新增钉钉渠道离线提醒等待时间（默认5分钟，恢复连接则静默）及渠道删除，见[使用说明](docs/runbooks/v2.0.1-notifications.md)。实际开发和验证状态见[交付记录](docs/delivery/2026-12-01-v2.0.1/report.md)，不表示生产已更新。
 
 2.0.1 保留配置更新包支持从现有1.1或2.0更新，见[服务器命令](docs/runbooks/v2.0.1-production-upgrade.md)和[发布验证记录](docs/delivery/2026-12-01-v2.0.1-release/report.md)。GitHub当前交付分支为`codex/v2.0`，累计包含2.0与2.0.1；历史交付记录中的“未提交”是当时状态，实际推送以本轮最终回执及远端为准。

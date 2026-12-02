@@ -1,0 +1,11 @@
+{
+  "exit_code": 1,
+  "injected": true,
+  "environment_restored": true,
+  "settings_guard_refused": true,
+  "source_revision": "0004_account_ownership",
+  "wrong_target_tables_and_sequences": 0,
+  "services_frozen": true,
+  "resumed_phase": "complete",
+  "original_backup_retained": true
+}

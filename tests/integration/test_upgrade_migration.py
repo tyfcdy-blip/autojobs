@@ -31,13 +31,13 @@ def migration_guard(monkeypatch):
     }
     expected = {
         "identity": identity,
-        "settings_sha256": probe.secret_digest(settings.model_dump()),
+        "settings_sha256": probe.settings_digest(settings),
         "environment_sha256": probe.environment_digest(),
     }
     observed = {
         "events": [],
         "identity": dict(identity),
-        "revision": "0002_platform",
+        "revision": "0004_account_ownership",
         "settings": settings,
     }
 
@@ -85,7 +85,7 @@ def migration_guard(monkeypatch):
     def upgrade(configuration, target):
         assert configuration.attributes["connection"] is connection
         assert configuration.attributes["settings"] is observed["settings"]
-        assert target == "0004_account_ownership"
+        assert target == "0005_external_api"
         observed["events"].append("write")
         if observed.get("fail_write"):
             raise RuntimeError("synthetic-private-connection-details")
@@ -147,9 +147,7 @@ def test_unknown_revision_rejected_without_writes(migration_guard):
     assert observed["events"][-2:] == ["rollback", "close"]
 
 
-@pytest.mark.parametrize(
-    "revision", ["0002_platform", "0003_mcp_tokens", "0004_account_ownership"]
-)
+@pytest.mark.parametrize("revision", ["0004_account_ownership", "0005_external_api"])
 def test_migration_uses_the_verified_settings_and_same_connection(
     migration_guard, revision
 ):
@@ -157,7 +155,7 @@ def test_migration_uses_the_verified_settings_and_same_connection(
     observed["revision"] = revision
     assert probe.guarded_migrate(expected) == {
         "ok": True,
-        "revision": ["0004_account_ownership"],
+        "revision": ["0005_external_api"],
     }
     assert observed["events"] == [
         "settings",
@@ -180,3 +178,13 @@ def test_failed_migration_rolls_back_and_cli_hides_private_error(
     output = capsys.readouterr().out
     assert "synthetic-private" not in output and "PROBE_FAILED" in output
     assert observed["events"][-3:] == ["write", "rollback", "close"]
+
+
+@pytest.mark.parametrize("revision", ["0002_platform", "0003_mcp_tokens"])
+def test_legacy_sources_rejected_without_migration(migration_guard, revision):
+    expected, observed = migration_guard
+    observed["revision"] = revision
+    with pytest.raises(probe.ProbeError, match="MIGRATION_SOURCE_MISMATCH"):
+        probe.guarded_migrate(expected)
+    assert "write" not in observed["events"]
+    assert observed["events"][-2:] == ["rollback", "close"]

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from autojobs.errors import ServiceError
 from autojobs.persistence.models import User
 from autojobs.persistence.operations import Run, Task, TaskVersion
-from autojobs.services.access import Actor, run_visible
+from autojobs.services.access import Actor, as_actor, run_visible
 from autojobs.services.auth import audit
 from autojobs.services.devices import get_device
 from autojobs.services.tasks import get_task
@@ -24,6 +24,8 @@ PARAMETERS_UPGRADE_MESSAGE = "该任务使用运行参数，请先将执行端�
 
 
 def run_view(run: Run) -> dict[str, Any]:
+    caller = run.snapshot.get("caller") if run.api_token_id else None
+    caller = caller if isinstance(caller, dict) else {}
     return {
         **{
             field: getattr(run, field)
@@ -36,6 +38,8 @@ def run_view(run: Run) -> dict[str, Any]:
                 "operation",
                 "state",
                 "source",
+                "api_token_id",
+                "external_request_id",
                 "requested_at",
                 "scheduled_for",
                 "queue_deadline_at",
@@ -49,6 +53,8 @@ def run_view(run: Run) -> dict[str, Any]:
             )
         },
         "parameters": run.snapshot.get("parameters", []),
+        "api_token_name": caller.get("token_name"),
+        "requested_by_username": caller.get("username"),
     }
 
 
@@ -76,14 +82,22 @@ def enqueue(
     scheduled_for: datetime | None = None,
     *,
     parameters: list[TaskParameter] | None = None,
+    source: str = "manual",
+    api_token_id: str | None = None,
+    external_request_id: str | None = None,
+    caller: dict[str, str] | None = None,
 ) -> Run:
+    if source not in {"manual", "mcp", "api"}:
+        raise ValueError("Unsupported run source")
     override = (
         [parameter.model_dump() for parameter in parameters] if parameters is not None else None
     )
     previous = db.scalar(select(Run).where(Run.request_id == request_id))
     if previous:
         if (
-            previous.task_id != task.id
+            previous.api_token_id != api_token_id
+            or previous.external_request_id != external_request_id
+            or previous.task_id != task.id
             or previous.operation != operation
             or previous.snapshot.get("parameters_override") != override
         ):
@@ -103,6 +117,7 @@ def enqueue(
             if override is not None
             else task.configuration.get("parameters", []),
             "parameters_override": override,
+            **({"caller": caller} if caller else {}),
         }
     )
     device = get_device(db, task.device_id)
@@ -128,7 +143,9 @@ def enqueue(
         version_id=version.id,
         operation=operation,
         state="queued",
-        source="schedule" if scheduled_for else "manual",
+        source="schedule" if scheduled_for else source,
+        api_token_id=api_token_id,
+        external_request_id=external_request_id,
         snapshot=snapshot,
         requested_at=now,
         scheduled_for=scheduled_for,
@@ -153,6 +170,9 @@ def submit(
     now: datetime,
     *,
     parameters: list[TaskParameter] | None = None,
+    api_token_id: str | None = None,
+    external_request_id: str | None = None,
+    caller: dict[str, str] | None = None,
 ) -> Run:
     # 同一任务锁防重复点击；全局request_id唯一约束还覆盖跨任务冲突。
     task = get_task(db, task_id, lock=True, actor=user)
@@ -160,7 +180,9 @@ def submit(
     if device.revoked_at:
         raise ServiceError(409, "DEVICE_REVOKED", "执行电脑已撤销，请重新选择电脑。")
     try:
-        run = enqueue(db, task, request_id, operation, settings, now, parameters=parameters)
+        run = enqueue(db, task, request_id, operation, settings, now, parameters=parameters,
+                      source=as_actor(user).source, api_token_id=api_token_id,
+                      external_request_id=external_request_id, caller=caller)
         audit(db, now, "run_requested", user.id, run.id)
         db.commit()
     except IntegrityError:

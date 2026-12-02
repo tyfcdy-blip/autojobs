@@ -18,6 +18,13 @@ class RequestBoundary:
             await self.app(scope, receive, send)
             return
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
+        external_api = scope["path"].startswith("/api/open/v1/")
+        if external_api:
+            # 机器调用由独立Bearer依赖鉴权；显式浏览器来源仍需合法，不能扩大Cookie入口。
+            origin = headers.get(b"origin")
+            if origin is not None and origin.decode("latin-1") not in self.allowed_origins:
+                await self.reject(scope, receive, send, 403, "ORIGIN_REJECTED", "请求来源未获允许。")
+                return
         if scope["path"] == "/api/mcp/":
             # MCP 使用独立 Bearer 鉴权及 SDK 28MiB 有界读取；其它 REST 写入边界不变。
             # 非浏览器可不带 Origin，浏览器来源仍必须显式列入白名单。
@@ -36,7 +43,10 @@ class RequestBoundary:
         body_limit = 20 * 1024 * 1024 if upload else (1200000 if event else MAX_BODY_BYTES)
         if scope["method"] in {"POST", "PUT", "PATCH", "DELETE"}:
             path = scope["path"]
-            browser_write = path.startswith("/api/") and not path.startswith("/api/agent/")
+            browser_write = (
+                path.startswith("/api/") and not path.startswith("/api/agent/")
+                and not external_api
+            )
             if (
                 browser_write
                 and headers.get(b"origin", b"").decode("latin-1") not in self.allowed_origins
