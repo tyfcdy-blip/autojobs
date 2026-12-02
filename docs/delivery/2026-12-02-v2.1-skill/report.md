@@ -46,7 +46,7 @@ Ruff退出0、All checks passed；模板检查退出0（38必要文件、13目�
 
 草稿核对中发现离线等待下限与结束状态拼写不符真实实现，已在正式包生成前改为60至86400秒及queue_expired/stopped/missed等实际枚举；未发布错误草稿。当前无已知未关闭P0/P1。实际同事机器发现/环境变量注入、真实服务器API授权联调和实际业务执行未验证；本轮未请求、打印或更换真实秘密。
 
-Git提交/推送回执待补，不将本地包生成称作GitHub已更新。
+Git回执：15份公开文件提交为`39bcf128ee047dd49cfeb8efa35c71e2ac7bec76`（`docs: update AutoJobs skill distribution for 2.1 HTTP workflows`）。2026-12-02通过`pwsh -NoProfile -File scripts/github_sync.ps1 -Action push`推送官方远端`https://github.com/tyfcdy-blip/autojobs.git`的`codex/v2.1`，退出0；随后`-Action check`退出0，远端摘要与本地HEAD一致，`git status --porcelain`为空。15份暂存内容再次扫描，完整秘密特征及私有配置路径命中均0，`git diff --cached --check`退出0。此段回执单独补充文档提交，不改变已验证ZIP或应用镜像；未合并main、未创建tag或GitHub Release。
 
 ## 四、质量状态
 
