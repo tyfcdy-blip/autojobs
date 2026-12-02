@@ -1,0 +1,32 @@
+{
+  "archive": "data/tmp/v21-skill-release-01/AutoJobs-MCP-Skill-2.1.0.zip",
+  "version": "2.1.0",
+  "size_bytes": 38060,
+  "sha256": "686a4326477b5336b8af791b823586499f4d285b4dc948e9206132b37b7fa99e",
+  "checksum": "data/tmp/v21-skill-release-01/AutoJobs-MCP-Skill-2.1.0.SHA256SUMS.txt",
+  "archive_files": 16,
+  "verified_payload_files": [
+    "DISTRIBUTION.md",
+    "SKILL.md",
+    "agents/openai.yaml",
+    "assets/script_sdk.py",
+    "assets/task-template/autojobs.json",
+    "assets/task-template/main.py",
+    "assets/task-template/test_task.py",
+    "references/connection.md",
+    "references/deployment.md",
+    "references/external-api.md",
+    "references/new-project.md",
+    "references/scripts.md",
+    "scripts/build_task.py",
+    "scripts/init_task.py",
+    "scripts/upload_task.py"
+  ],
+  "manifest_hashes_verified": true,
+  "payload_matches_current_sources": true,
+  "sdk_matches_agent_source": true,
+  "references_reachable": true,
+  "checksum_utf8_lf": true,
+  "known_secret_patterns_absent": true,
+  "private_config_names_absent": true
+}

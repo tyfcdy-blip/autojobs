@@ -2,7 +2,7 @@
 
 ## 用户需要准备什么
 
-一次性准备完整Skill、支持远程MCP的AutoJobs 2.0中台地址、本人签发的令牌，以及已接入的执行电脑。Skill放在`<项目>/.agents/skills/autojobs-automation/`，详见[连接说明](connection.md)。不用把AutoJobs服务端源代码复制进业务项目。
+一次性准备完整Skill、支持远程MCP的AutoJobs 2.0或以上中台地址、本人签发的MCP令牌，以及已接入的执行电脑。Skill放在`<项目>/.agents/skills/autojobs-automation/`，详见[连接说明](connection.md)。不用把AutoJobs服务端源代码复制进业务项目。外部HTTP调用另需2.1和API令牌；普通定时开发无需该令牌。
 
 连接已存在时直接调用`autojobs_session`核对账号与范围，不再要求用户重复交出Token。工具未出现时先查宿主实际可用工具，名称可能带服务器前缀；不能编造工具或把“Skill已安装”当作“MCP已连接”。
 
@@ -62,6 +62,8 @@ python .agents/skills/autojobs-automation/scripts/build_task.py --source tasks/m
 “使用$autojobs-automation，合并执行电脑D盘每日CSV目录里的表格，按订单号去重，输出到指定目录，每天9点执行。先告诉我还缺哪些会影响结果的信息，其他部分你直接完成。”
 
 “使用$autojobs-automation，读取无表头Excel的B列关键词，逐个打开百度搜索并截图到执行电脑指定目录。空行跳过，同名文件不要覆盖，每天18点运行，成功也通知钉钉。”
+
+“使用$autojobs-automation，把已有任务接入外部订单系统，通过HTTP触发并查询结果，不开定时。请求按业务单号防重复，先写好调用代码和测试，告诉我需要在API接入页面授权哪个任务。”这类需求按[外部API接入](external-api.md)处理，API令牌不能替代开发部署用的MCP令牌。
 
 这些是需求样例，不是强制默认业务。第二种场景需进一步明确截图命名、失败项处理、浏览器环境和可接受的业务结果；登录失效或验证码需要人工处理时如实说明，不承诺自动绕过。
 

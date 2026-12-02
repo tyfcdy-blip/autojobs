@@ -1,5 +1,7 @@
 # autojobs 自动化脚本控制中台
 
+同事用Skill已适配2.1：[安装/更换与新项目用法](docs/runbooks/autojobs-skill-new-project.md)、[分发和验证记录](docs/delivery/2026-12-02-v2.1-skill/report.md)。保留原MCP部署流程，补充独立API令牌、外部HTTP触发及结果查询；旧有效MCP配置可继续使用。
+
 2.1 开发新增[外部 HTTP API](docs/runbooks/external-api.md)：带独立API令牌触发任务并查询结果，已签发令牌可编辑任务白名单，运行记录区分手动/定时/API/MCP。实现与验证见[本轮报告](docs/delivery/2026-12-02-v2.1-api/report.md)。需要新增0005迁移，现有实例尚未自动更新。
 
 2.1保留配置发布：[服务器更新命令](docs/runbooks/v2.1-production-upgrade.md)、[发布与恢复验证记录](docs/delivery/2026-12-02-v2.1-release/report.md)。本版从已有2.0/2.0.1更新，源码交付分支为`codex/v2.1`，正式推送和生产执行以最终回执为准。

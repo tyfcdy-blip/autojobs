@@ -1,5 +1,7 @@
 # 项目文档导航
 
+2.1同事用Skill：[安装/更换与新项目用法](runbooks/autojobs-skill-new-project.md)、[分发计划](delivery/2026-12-02-v2.1-skill/plan.md)、[包与测试记录](delivery/2026-12-02-v2.1-skill/report.md)。MCP基础流程兼容旧版，新增HTTP场景按需使用独立API令牌。
+
 2.1外部API：[调用及令牌管理说明](runbooks/external-api.md)、[实施计划](delivery/2026-12-02-v2.1-api/plan.md)、[交付及验证](delivery/2026-12-02-v2.1-api/report.md)。本地开发与隔离验证，不代表生产已更新。
 
 2.1保留配置升级：[FinalShell操作指南](runbooks/v2.1-production-upgrade.md)、[发布计划](delivery/2026-12-02-v2.1-release/plan.md)、[包/恢复/Git交付记录](delivery/2026-12-02-v2.1-release/report.md)。

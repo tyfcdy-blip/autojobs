@@ -2,7 +2,9 @@
 
 ## 首次接入
 
-已有AutoJobs 2.0中台及接入的Windows执行电脑是前提。使用者登录自己的账号，在“MCP 接入”创建Token，取得该中台的HTTPS MCP地址，例如`https://automation.example.com/autojobs/api/mcp/`。旧1.1服务器不提供这个远程入口；只有Skill不能让旧服务器具备MCP。Token不放在聊天、Skill、仓库或命令参数中。
+已有AutoJobs 2.0或以上中台及接入的Windows执行电脑是前提。使用者登录自己的账号，在“MCP 接入”创建MCP令牌，取得该中台的HTTPS MCP地址，例如`https://automation.example.com/autojobs/api/mcp/`。2.1沿用此入口和原有效MCP令牌；旧1.1服务器不提供这个远程入口。Token不放在聊天、Skill、仓库或命令参数中。
+
+2.1“API 接入”生成的是另一类API令牌，不能填入`AUTOJOBS_MCP_TOKEN`，也不能用它上传脚本、设置定时或准备环境。MCP令牌同样不能用于HTTP运行入口；外部系统需求另读[外部API接入](external-api.md)。
 
 个人维护令牌只操作当前账号通过网页或令牌创建的任务，包括版本、参数、定时、环境、运行和结果；新令牌仍可访问同账号原任务。只有管理员账号可签发全平台管理员令牌，管理全部任务、设备和通知配置。所有账号可创建只读令牌：成员仅本人范围，管理员可选本人或全平台。令牌不能管理账号或生成其他令牌。
 
@@ -17,6 +19,8 @@ codex mcp add autojobs --url https://automation.example.com/autojobs/api/mcp/ --
 ## 放入新项目
 
 将ZIP中的完整`autojobs-automation`文件夹放到项目的`.agents/skills/`下面，最终必须是`.agents/skills/autojobs-automation/SKILL.md`，保留references、scripts和assets，不能只复制一个MD文件。Codex支持这个项目级发现目录；如当前会话未发现技能，重新打开会话或重启Codex。[官方Skill目录说明](https://learn.chatgpt.com/docs/build-skills)
+
+更新旧Skill时，先将旧目录留存在发现目录以外，再用新版完整目录替换；如有本地自定义内容，先比较合并，不盲目覆盖。也可沿用已安装的用户级目录，不同时维护同名的项目级和用户级副本。保留现有MCP配置、秘密提供方式及业务项目，已连通时不重复注册、不重新签发有效令牌、不重新配对执行电脑。替换Skill不会改动中台任务或定时。分发包版本为2.1.0，基础MCP流程兼容2.0/2.0.1，外部HTTP章节仅适用于2.1。
 
 上面的`codex mcp add`用于用户级MCP注册。若要将连接配置随项目保存，可以在可信项目的`.codex/config.toml`合并以下条目，只保存地址与环境变量名；已有配置保留，不整文件覆盖，也不要同时给同一个中台注册重复名称：
 

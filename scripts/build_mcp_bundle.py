@@ -11,10 +11,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_NAME = "autojobs-automation"
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 SKILL_FILES = (
     "SKILL.md", "agents/openai.yaml", "references/connection.md", "references/scripts.md",
-    "references/new-project.md", "references/deployment.md",
+    "references/new-project.md", "references/deployment.md", "references/external-api.md",
     "assets/task-template/autojobs.json", "assets/task-template/main.py",
     "assets/task-template/test_task.py",
     "scripts/init_task.py", "scripts/build_task.py", "scripts/upload_task.py",
@@ -41,12 +41,17 @@ def build(destination: Path) -> dict[str, object]:
     contents["assets/script_sdk.py"] = source_bytes(
         ROOT / "apps/agent/src/autojobs_agent/script_sdk.py")
     contents["DISTRIBUTION.md"] = (
-        "# AutoJobs 2.0 远程 MCP Skill\n\n"
+        f"# AutoJobs {VERSION} 远程 MCP Skill\n\n"
         "此包只包含 Skill、脚本模板、SDK 分发副本和标准库辅助脚本，不启动本地 MCP。\n"
         "先核验外部 SHA256 校验文件，将autojobs-automation目录解压到新项目的.agents/skills/。"
         "从SKILL.md开始，首次项目流程见references/new-project.md，连接见references/connection.md。"
-        "首次配置你自己的中台地址与个人Token，后续可直接描述业务需求。"
-        "放入Skill不等于已经连接MCP；服务器需支持2.0远程入口。\n\n"
+        "首次配置你自己的中台地址与MCP令牌，后续可直接描述业务需求。"
+        "放入Skill不等于已经连接MCP；基础流程兼容2.0/2.0.1/2.1远程入口。\n"
+        "2.1外部HTTP调用见references/external-api.md，需要另在网页签发API令牌，"
+        "不能与MCP令牌混用；MCP工具不会代为签发。仅使用定时任务无需API令牌。\n"
+        "更新时保留旧Skill备份至发现目录之外，比较本地自定义内容后替换完整目录，"
+        "不要只复制SKILL.md。已有MCP配置与有效令牌继续沿用，不重复注册或重新配对电脑。"
+        "重新打开会话后先确认实际连接；更换此目录不改中台任务、定时或凭据。\n\n"
         "脚本 SDK 的唯一维护源为 apps/agent/src/autojobs_agent/script_sdk.py。"
         "本包不含账号、Token、Webhook、生产数据或依赖环境。\n\n"
         "项目目前未声明开源许可证；本包不擅自新增许可或授权声明。"
