@@ -11,7 +11,7 @@
 |REL21-01 新迁移探针|upgrade_probe.py、test_upgrade_probe/migration；旧4→新5完整旧列投影及新增API初态、同连接固定head5迁移、防错库、原设置摘要|本地专项完成|
 |REL21-02 编排边界|upgrade_server/support、test_upgrade_server；仅4/5来源，未知源拒绝，原journal/proxy/override/备份继承、迁移失败冻结、同包resume|本地专项完成|
 |REL21-03 真实升级/恢复|verify_v21_upgrade.py独占三场景；旧账户/成员/MCPtoken/归属/任务/参数/环境/定时/签名机器人保持，真实backup恢复、API/MCP新链与共享服务|三场景均退出0、passed/cleanup true，无清理失败|
-|REL21-04 包/Git/复核|正式镜像与前端摘要、22负载白名单/归档、SHA/LF/mtime、跨作者审查、公开秘密扫描及Git官方远端校验|包核对完成，最终Git回执另补|
+|REL21-04 包/Git/复核|正式镜像与前端摘要、22负载白名单/归档、SHA/LF/mtime、跨作者审查、公开秘密扫描及Git官方远端校验|完成，源码提交70c35d5已推送且远端摘要一致|
 
 升级仅从数据库0004（2.0/2.0.1）到0005，或0005同结构更新；0002/0003需先用已验证2.0.1包完成更新，不能删除状态或改写版本号绕过。新增api_tokens表、runs两列及约束、audit_events.details，所有原表原列（含未知扩展字段）、序列和配置必须保持。已有成员/MCP令牌/归属不被要求重置为旧迁移初态。
 
@@ -83,6 +83,10 @@ pwsh -NoProfile -File scripts/github_sync.ps1 -Action fetch
 |人工代码评审通过|未执行人工评审|
 |允许发布|用户授权打包更新；本地技术门禁与现场check约束，未宣称服务器已更新|
 
-AI自检有条件通过；最终Git状态以回执补充为准。下一门禁：操作者上传两文件执行check/apply/status后返回脱敏输出。
+### Git交付回执
+
+2026-12-02，247份公开文件提交为`70c35d53f2277b13e53beff6dea57098fa85e2e6`（`feat: deliver AutoJobs 2.1 external API and safe migration`）。`pwsh -NoProfile -File scripts/github_sync.ps1 -Action push`退出0，官方远端`https://github.com/tyfcdy-blip/autojobs.git`新建`codex/v2.1`；随后同脚本`-Action check`退出0，远端该分支摘要与本地HEAD完全相同，`git status --porcelain`为空。本段作为后续文档回执单独提交，不改变正式包、镜像或已验证源码。未合并main、未创建tag，不把推送称作CI或生产发布完成。247份暂存内容经独立读取扫描，166份演练JSON可解析，未发现完整令牌、私钥、敏感密文或私有配置文件；合成测试URL命中经人工以外的独立代码复核分类，未当作真实凭据。
+
+AI自检有条件通过。下一门禁：操作者上传两文件执行check/apply/status后返回脱敏输出。
 
 **Codex自检通过不等于开发自测确认、人工代码评审、CI验证或发布审批通过。**
