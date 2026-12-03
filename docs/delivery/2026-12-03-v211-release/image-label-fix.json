@@ -1,0 +1,8 @@
+{
+  "rejected_r1": "sha256:a60b221f7340cc8a7028efd6995ba7f9bf44dfd53dc1c61b99735b3f28e83b60",
+  "candidate_r2": "sha256:bd91f78d7425c528abd3ce0a4e5c60434398b94217563a26d086d73fe5078d7e",
+  "r1_only_extra_config_key": "Labels.org.opencontainers.image.version",
+  "r1_r2_filesystem_layers_identical": true,
+  "r2_original_runtime_environment_command_user_workdir_ports_and_labels_match": true,
+  "upgrader_protection_unchanged": true
+}

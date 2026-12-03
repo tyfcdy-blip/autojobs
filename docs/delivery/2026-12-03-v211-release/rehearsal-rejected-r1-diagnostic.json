@@ -1,0 +1,156 @@
+{
+  "phase": "recovered",
+  "has_frozen": true,
+  "has_guards": false,
+  "candidate_fault_consumed": true,
+  "heartbeat_fault_consumed": true,
+  "exceptions": [
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "mapped",
+      "line": 366,
+      "exception": "ValueError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "_public_ready_once",
+      "line": 706,
+      "exception": "HTTPError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "ensure_runtime_preserved",
+      "line": 305,
+      "exception": "UpgradeError",
+      "runtime_diff_paths": [
+        ".labels.org.opencontainers.image.version"
+      ]
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "create_checked",
+      "line": 334,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "apply",
+      "line": 555,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "run",
+      "line": 75,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "wait_api",
+      "line": 685,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "run",
+      "line": 75,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "wait_api",
+      "line": 685,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "run",
+      "line": 75,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_support.py",
+      "function": "wait_api",
+      "line": 685,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "apply",
+      "line": 607,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "main",
+      "line": 935,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "locks",
+      "line": 113,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "<module>",
+      "line": 940,
+      "exception": "UpgradeError"
+    },
+    {
+      "file": "upgrade_server.py",
+      "function": "<module>",
+      "line": 943,
+      "exception": "SystemExit"
+    }
+  ]
+}

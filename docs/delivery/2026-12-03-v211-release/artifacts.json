@@ -1,0 +1,29 @@
+{
+  "version": "2.1.1",
+  "application_commit": "a357f4e6c671323f2466fa1e3643300c911ccc22",
+  "source": {
+    "base_commit": "0b8818d51693e237be23164c16a34c9adb7c33c4",
+    "working_tree_dirty": false,
+    "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+  },
+  "image": {
+    "tag": "autojobs-server:2.1.1-20261203-r2",
+    "id": "sha256:bd91f78d7425c528abd3ce0a4e5c60434398b94217563a26d086d73fe5078d7e",
+    "platform": "linux/amd64"
+  },
+  "archive": {
+    "name": "AutoJobs-Upgrade-2.1.1-20261203-r2.tar.gz",
+    "size_bytes": 64136009,
+    "sha256": "f3c738b193bf3f20a150c8dd29f02b51d7b8cde763a5575b52626c29a5c13d22"
+  },
+  "checksum": {
+    "name": "AutoJobs-Upgrade-2.1.1-20261203-r2.SHA256SUMS.txt",
+    "sha256": "b95238684006c812da7af382ff887081f3e49b0881f1d685c9f78f8cf83164de",
+    "line_endings": "LF"
+  },
+  "manifest_sha256": "737531622e285c728da0f7a0c41d90c45d19a0ad6e98dfda8743ad79b3524b10",
+  "payload_files": 40,
+  "frontend_files": 21,
+  "archive_paths_types_timestamps_and_all_hashes_verified": true,
+  "production_executed": false
+}

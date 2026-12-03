@@ -2,7 +2,9 @@
 
 2.1.1界面优化：[在线阅读/品牌/全局分页计划](delivery/2026-12-03-document-reading/plan.md)、[交付和验证](delivery/2026-12-03-document-reading/report.md)、[独立复核](delivery/2026-12-03-document-reading/independent-review.md)。
 
-2.1.1文档中心：[平台用户资料维护源](user/getting-started.md)、[按版本更新日志](user/changelog.md)、[入口与资料发布维护](runbooks/document-center.md)、[实施计划](delivery/2026-12-03-v2.1.1/plan.md)、[测试与交付](delivery/2026-12-03-v2.1.1/report.md)。
+2.1.1文档中心：[平台用户资料维护源](user/getting-started.md)、[按版本更新日志](user/changelog.md)、[入口与资料发布维护](runbooks/document-center.md)、[最新任务入口/布局/分页验证](delivery/2026-12-03-task-docs-usability/report.md)、[首次测试与交付](delivery/2026-12-03-v2.1.1/report.md)。
+
+2.1.1服务器更新：[保留配置更新命令](runbooks/v2.1.1-production-upgrade.md)、[发布/演练与Git记录](delivery/2026-12-03-v211-release/report.md)、[工件与摘要](delivery/2026-12-03-v211-release/artifacts.json)、[独立复核](delivery/2026-12-03-v211-release/independent-review.md)。
 
 2.1同事用Skill：[安装/更换与新项目用法](runbooks/autojobs-skill-new-project.md)、[分发计划](delivery/2026-12-02-v2.1-skill/plan.md)、[包与测试记录](delivery/2026-12-02-v2.1-skill/report.md)。MCP基础流程兼容旧版，新增HTTP场景按需使用独立API令牌。
 

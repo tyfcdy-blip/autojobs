@@ -1,0 +1,40 @@
+{
+  "files_checked": 41,
+  "manifest_payloads": 40,
+  "catalog_entries": 13,
+  "archive_sha256": "f3c738b193bf3f20a150c8dd29f02b51d7b8cde763a5575b52626c29a5c13d22",
+  "archive_size_bytes": 64136009,
+  "source": {
+    "base_commit": "0b8818d51693e237be23164c16a34c9adb7c33c4",
+    "working_tree_dirty": false,
+    "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+  },
+  "image": {
+    "tag": "autojobs-server:2.1.1-20261203-r2",
+    "id": "sha256:bd91f78d7425c528abd3ce0a4e5c60434398b94217563a26d086d73fe5078d7e",
+    "platform": "linux/amd64"
+  },
+  "archive_safe_paths_types_timestamps": true,
+  "all_hashes_equal": true,
+  "raw_api_token_and_local_password_markers_absent": true,
+  "static_license_and_brand_verified": true,
+  "runtime_baseline_image": "autojobs-server:2.1.0-20261202",
+  "runtime_config_fields_equal": {
+    "Env": true,
+    "Labels": true,
+    "Cmd": true,
+    "User": true,
+    "WorkingDir": true,
+    "Entrypoint": true,
+    "ExposedPorts": true,
+    "Volumes": true,
+    "Healthcheck": true,
+    "StopSignal": true,
+    "ArgsEscaped": true,
+    "OnBuild": true,
+    "Shell": true
+  },
+  "candidate_labels_absent_or_null": true,
+  "r1_extra_oci_label_removed": true,
+  "production_executed": false
+}
