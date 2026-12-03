@@ -69,7 +69,7 @@ git -c core.safecrlf=false diff --check
 
 无数据库或存量数据变化，不能把资料更新当生产升级完成。后续需匹配的应用/静态更新包；按既有同schema保护路径发布并核对配置。恢复使用原应用/静态版本，不删除设备身份或重置任务；已有2.1迁移降级限制继续适用，不执行DB降级。
 
-Git提交与远端回执收尾补充；未合并main或创建tag。
+Git回执：51份公开源码/资料/测试证据提交为`989f9eb69c0795ca8e98f8f0aab9586eb78ee56e`（`feat: add 2.1.1 document center and task API guides`）。2026-12-03经`pwsh -NoProfile -File scripts/github_sync.ps1 -Action push`推送官方远端`https://github.com/tyfcdy-blip/autojobs.git`的`codex/v2.1.1`，退出0；随后`-Action check`退出0，远端摘要与本地HEAD一致，工作区干净。暂存差异检查退出0；秘密特征扫描首次命中既有私钥检测测试的synthetic-key文本，逐字与HEAD原有合成夹具比对后分类，未忽略其它命中，最终未分类秘密及私有配置路径均0。此段实际回执后续单独文档提交，不改变已验证应用或资料，不假称CI/生产发布已完成；未合并main或创建tag。
 
 ## 四、质量状态
 
