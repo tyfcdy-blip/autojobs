@@ -1,0 +1,42 @@
+{
+  "source_commit": "804a71ec352e5712746c702a6e2cb1619d5c35b8",
+  "first_plan_noop": true,
+  "cases": [
+    {
+      "case": "timeout",
+      "rejected": true,
+      "snippet_unchanged": true
+    },
+    {
+      "case": "comment",
+      "rejected": true,
+      "snippet_unchanged": true
+    },
+    {
+      "case": "mcp_layout",
+      "rejected": true,
+      "snippet_unchanged": true
+    },
+    {
+      "case": "mcp_removed",
+      "rejected": true,
+      "snippet_unchanged": true
+    },
+    {
+      "case": "mcp_duplicated",
+      "rejected": true,
+      "snippet_unchanged": true
+    },
+    {
+      "case": "crlf_only",
+      "accepted_as_noop": true,
+      "snippet_unchanged": true
+    },
+    {
+      "case": "snippet_changed",
+      "rejected": true
+    }
+  ],
+  "product_modified": false,
+  "conclusion": "No currently reachable P1 found; only CRLF-equivalent template remains a noop."
+}

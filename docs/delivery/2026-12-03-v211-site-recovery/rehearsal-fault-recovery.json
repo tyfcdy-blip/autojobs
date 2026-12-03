@@ -1,0 +1,11 @@
+{
+  "expected_fault_exit_code": 1,
+  "old_program_recovery_message_verified": true,
+  "original_journal_bytes_preserved": true,
+  "nginx_worker_pids_unchanged": true,
+  "site_and_include_files_preserved": true,
+  "same_bundle_unflagged_retry_exit_code": 0,
+  "repeat_exit_code": 0,
+  "unflagged_status_exit_code": 0,
+  "unflagged_check_exit_code": 0
+}

@@ -1,0 +1,9 @@
+{
+  "file_bytes_at_limit": 16777216,
+  "file_at_limit_accepted": true,
+  "file_limit_plus_one_rejected": true,
+  "dump_at_limit_accepted": true,
+  "dump_limit_plus_one_rejected": true,
+  "docker_boundary_simulated": true,
+  "throughput_benchmark_performed": false
+}

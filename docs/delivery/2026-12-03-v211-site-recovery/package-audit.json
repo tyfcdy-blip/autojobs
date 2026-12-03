@@ -1,0 +1,40 @@
+{
+  "archive": "AutoJobs-Upgrade-2.1.1-20261203-r3.tar.gz",
+  "archive_size_bytes": 64141483,
+  "archive_sha256": "33c4bca0b01033ddb33afbfb4d59b28ea51d23069e3276a14f8f45d35e24ea30",
+  "manifest_sha256": "ddd8b12ce1cfbd868ac7488f599a89a4480f4b8ab85ed69d45c20d938f0f4643",
+  "payload_files": 41,
+  "archive_files": 42,
+  "catalog_entries": 13,
+  "source": {
+    "base_commit": "804a71ec352e5712746c702a6e2cb1619d5c35b8",
+    "working_tree_dirty": false,
+    "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+  },
+  "image": {
+    "tag": "autojobs-server:2.1.1-20261203-r3",
+    "id": "sha256:bd91f78d7425c528abd3ce0a4e5c60434398b94217563a26d086d73fe5078d7e",
+    "platform": "linux/amd64"
+  },
+  "new_helper_matches_source": true,
+  "all_payload_archive_and_source_hashes_match": true,
+  "archive_paths_modes_timestamps_verified": true,
+  "runtime_config_fields_equal": [
+    "Env",
+    "Labels",
+    "Cmd",
+    "User",
+    "WorkingDir",
+    "Entrypoint",
+    "ExposedPorts",
+    "Volumes",
+    "Healthcheck",
+    "StopSignal",
+    "ArgsEscaped",
+    "OnBuild",
+    "Shell"
+  ],
+  "r2_r3_same_immutable_image": true,
+  "fixed_approved_site_hash_in_guide": true,
+  "production_executed": false
+}

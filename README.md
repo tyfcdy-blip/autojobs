@@ -4,7 +4,7 @@
 
 2.1.1服务器更新包：[保留配置更新命令](docs/runbooks/v2.1.1-production-upgrade.md)、[发布验证报告](docs/delivery/2026-12-03-v211-release/report.md)。本地打包与演练不代表生产已执行；现场状态以服务器`upgrade.sh status`和用户验收为准。
 
-共享站点在上次发布后已有include变化的本次现场，使用[r3兼容更新说明](docs/runbooks/v2.1.1-shared-site-recovery.md)：显式批准已核对的站点摘要，保留其它项目和历史记录；AutoJobs片段不变时不写配置、不重载Nginx。
+共享站点在上次发布后已有include变化的本次现场，使用[r3兼容更新说明](docs/runbooks/v2.1.1-shared-site-recovery.md)：显式批准已核对的站点摘要，保留其它项目和历史记录；AutoJobs片段不变时不写配置、不重载Nginx。[修复与复验记录](docs/delivery/2026-12-03-v211-site-recovery/report.md)。
 
 同事用Skill已适配2.1：[安装/更换与新项目用法](docs/runbooks/autojobs-skill-new-project.md)、[分发和验证记录](docs/delivery/2026-12-02-v2.1-skill/report.md)。保留原MCP部署流程，补充独立API令牌、外部HTTP触发及结果查询；旧有效MCP配置可继续使用。
 
