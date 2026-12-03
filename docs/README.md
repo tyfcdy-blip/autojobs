@@ -1,5 +1,7 @@
 # 项目文档导航
 
+2.1.1文档中心：[平台用户资料维护源](user/getting-started.md)、[按版本更新日志](user/changelog.md)、[入口与资料发布维护](runbooks/document-center.md)、[实施计划](delivery/2026-12-03-v2.1.1/plan.md)、[测试与交付](delivery/2026-12-03-v2.1.1/report.md)。
+
 2.1同事用Skill：[安装/更换与新项目用法](runbooks/autojobs-skill-new-project.md)、[分发计划](delivery/2026-12-02-v2.1-skill/plan.md)、[包与测试记录](delivery/2026-12-02-v2.1-skill/report.md)。MCP基础流程兼容旧版，新增HTTP场景按需使用独立API令牌。
 
 2.1外部API：[调用及令牌管理说明](runbooks/external-api.md)、[实施计划](delivery/2026-12-02-v2.1-api/plan.md)、[交付及验证](delivery/2026-12-02-v2.1-api/report.md)。本地开发与隔离验证，不代表生产已更新。

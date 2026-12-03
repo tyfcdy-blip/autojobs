@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_NAME = "autojobs-automation"
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 SKILL_FILES = (
     "SKILL.md", "agents/openai.yaml", "references/connection.md", "references/scripts.md",
     "references/new-project.md", "references/deployment.md", "references/external-api.md",

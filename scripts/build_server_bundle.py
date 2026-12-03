@@ -11,6 +11,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tarfile
 import tempfile
 from datetime import UTC, datetime
@@ -91,6 +92,21 @@ def plain_path(path: Path, *, directory: bool) -> Path:
 
 def frontend_files(frontend: Path) -> tuple[Path, list[Path]]:
     root = plain_path(frontend, directory=True)
+    published = plain_path(ROOT / "apps/frontend/public/documents", directory=True)
+    catalog_path = plain_path(published / "catalog.json", directory=False)
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    registered = {"documents/catalog.json": catalog_path}
+    for entry in catalog["items"]:
+        filename = entry["filename"]
+        if not isinstance(filename, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|py|txt|zip)", filename
+        ) or "documents/" + filename in registered:
+            raise ValueError("文档目录包含非法或重复文件名")
+        source = plain_path(published / filename, directory=False)
+        if source.stat().st_size != entry["size_bytes"] or digest(source) != entry["sha256"]:
+            raise ValueError("公开文档与目录摘要不一致，请重新生成")
+        registered["documents/" + filename] = source
+    included_documents: set[str] = set()
     files: list[Path] = []
     total = 0
     for current, directories, filenames in os.walk(root, followlinks=False):
@@ -100,10 +116,15 @@ def frontend_files(frontend: Path) -> tuple[Path, list[Path]]:
                 raise ValueError("前端产物包含隐藏目录，未打包")
         for name in filenames:
             source = plain_path(Path(current) / name, directory=False)
+            relative = source.relative_to(root).as_posix()
+            if relative.startswith("documents/"):
+                if relative not in registered or digest(source) != digest(registered[relative]):
+                    raise ValueError("前端包含未登记或与发布源不一致的文档")
+                included_documents.add(relative)
             if (
                 not source.is_relative_to(root)
                 or name.startswith(".")
-                or source.suffix.lower() not in STATIC_EXTENSIONS
+                or (relative not in registered and source.suffix.lower() not in STATIC_EXTENSIONS)
                 or re.search(
                     r"credential|secret|password|registration|private[._-]?key|\.env",
                     name,
@@ -117,6 +138,8 @@ def frontend_files(frontend: Path) -> tuple[Path, list[Path]]:
                 raise ValueError("前端产物超过 10000 文件或 1 GiB 限制")
     if root / "index.html" not in files:
         raise ValueError("前端目录缺少 index.html；请先构建前端")
+    if included_documents != set(registered):
+        raise ValueError("前端缺少文档中心资料，请重新生成并构建")
     return root, sorted(files)
 
 
@@ -230,6 +253,8 @@ def build_bundle(*, output: Path, image: str, frontend_dir: Path) -> tuple[Path,
         plain_path(ROOT / "config/deploy" / name, directory=False)
         for name in DEPLOY_FILES
     ]
+    # dist和public即使同时过时也不能发布；用同一生成器校验当前维护源。
+    run_command([sys.executable, str(ROOT / "scripts/build_document_center.py"), "--check"], timeout=60)
     metadata = image_metadata(image)
     source = source_metadata()
 

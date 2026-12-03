@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import tarfile
 from datetime import datetime
@@ -43,11 +44,21 @@ def inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "export const version = 1;", encoding="utf-8"
     )
     (frontend / "assets/app.css").write_text("body { margin: 0; }", encoding="utf-8")
+    public = repository / "apps/frontend/public/documents"
+    public.mkdir(parents=True)
+    payload = b"# Public guide\n"
+    (public / "guide.md").write_bytes(payload)
+    (public / "catalog.json").write_text(json.dumps({"version": "2.1.1", "items": [{
+        "filename": "guide.md", "size_bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
+    }]}), encoding="utf-8")
+    shutil.copytree(public, frontend / "documents")
     monkeypatch.setattr(builder, "ROOT", repository)
     calls: list[list[str]] = []
 
     def fake_command(arguments: list[str], *, timeout: int = 60) -> str:
         calls.append(arguments)
+        if len(arguments) == 3 and arguments[1].endswith("build_document_center.py") and arguments[2] == "--check":
+            return "synthetic document source check boundary"
         if arguments[:3] == ["docker", "image", "inspect"]:
             return json.dumps(
                 {
@@ -91,6 +102,8 @@ def test_bundle_allowlist_manifest_and_archive_match(inputs: dict[str, Any]) -> 
         "frontend/index.html",
         "frontend/assets/app.js",
         "frontend/assets/app.css",
+        "frontend/documents/catalog.json",
+        "frontend/documents/guide.md",
     }
     assert set(manifest["files"]) == expected
     assert manifest["source"]["base_commit"] == "b" * 40
@@ -129,6 +142,38 @@ def test_bundle_allowlist_manifest_and_archive_match(inputs: dict[str, Any]) -> 
     assert not any(
         path.name.startswith(".autojobs-server-") for path in output.parent.iterdir()
     )
+
+
+@pytest.mark.parametrize("case", ["missing", "modified", "unlisted", "source_modified"])
+def test_document_assets_must_match_public_catalog(inputs: dict[str, Any], case: str) -> None:
+    documents = inputs["frontend_dir"] / "documents"
+    if case == "missing":
+        (documents / "guide.md").unlink()
+    elif case == "modified":
+        (documents / "guide.md").write_bytes(b"changed doc")
+    elif case == "unlisted":
+        (documents / "extra.js").write_bytes(b"unregistered doc")
+    else:
+        (builder.ROOT / "apps/frontend/public/documents/guide.md").write_bytes(b"changed source")
+    with pytest.raises(ValueError):
+        build(inputs)
+    assert inputs["calls"] == []
+    assert not inputs["output"].exists()
+
+
+def test_stale_maintained_document_sources_block_export(inputs: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    original = inputs["command"]
+
+    def stale(arguments: list[str], *, timeout: int = 60) -> str:
+        if len(arguments) == 3 and arguments[1].endswith("build_document_center.py"):
+            raise ValueError("maintained sources changed")
+        return original(arguments, timeout=timeout)
+
+    monkeypatch.setattr(builder, "run_command", stale)
+    with pytest.raises(ValueError, match="maintained sources changed"):
+        build(inputs)
+    assert inputs["calls"] == []
+    assert not inputs["output"].exists()
 
 
 @pytest.mark.parametrize(

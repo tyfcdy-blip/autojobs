@@ -38,6 +38,7 @@ target/
 coverage/
 test-results/
 playwright-report/
+/apps/frontend/public/documents/
 
 # 本地数据和运行产物
 /data/tmp/*

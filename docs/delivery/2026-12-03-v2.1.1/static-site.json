@@ -1,0 +1,23 @@
+{
+  "version": "2.1.1",
+  "nginx_image": "nginx:1.31.1",
+  "base_path": "/autojobs/",
+  "verified_downloads": [
+    "getting-started.md",
+    "agent-setup.md",
+    "task-settings.md",
+    "script-guide.md",
+    "skill-setup.md",
+    "api-guide.md",
+    "api-client.py",
+    "accounts-notifications.md",
+    "changelog.md",
+    "ai-script-standard.md",
+    "script_sdk.py",
+    "AutoJobs-MCP-Skill-2.1.1.zip",
+    "AutoJobs-MCP-Skill-2.1.1.SHA256SUMS.txt"
+  ],
+  "index_prefix_verified": true,
+  "all_hashes_match": true,
+  "temporary_container_removed": true
+}

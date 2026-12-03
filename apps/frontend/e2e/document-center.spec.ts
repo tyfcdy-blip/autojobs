@@ -1,0 +1,117 @@
+import { test, expect, type Page, type Locator } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { readFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { overview, page as devices, session } from '../tests/fixtures';
+import { task } from '../tests/platform-fixtures';
+
+const taskId = 'f1de9ec3-709d-4dc3-8889-be4950947548';
+const secretValue = 'ajapi_' + 'S'.repeat(43);
+const privateValue = 'NEVER_EXPORT_PRIVATE_DEFAULT';
+const basePath = process.env.VITE_BASE_PATH || '/';
+const selectedTask = { ...task, id: taskId, name: '订单汇总交付', parameters: [{ name: 'input_file', kind: 'input_file', value: 'D:\\' + privateValue + '\\data.xlsx' }] };
+const apiToken = { id: 'fixture-api-token', name: '测试调用方', prefix: 'ajapi_fixture', created_by: session.user.id,
+  created_by_username: session.user.username, data_scope: 'personal', scopes: ['runs:read', 'runs:execute'],
+  allowed_task_ids: [taskId], created_at: '2026-12-03T00:00:00Z', expires_at: '2027-03-01T00:00:00Z', revoked_at: null, last_used_at: null };
+
+async function enter(page: Page, role: 'admin' | 'member') {
+  const account = { ...session, user: { ...session.user, role } };
+  const tokens = [apiToken];
+  let authenticated = false;
+  await page.route('**/api/**', async route => {
+    const request = route.request(), path = new URL(request.url()).pathname.slice(basePath.length - 1);
+    if (path === '/api/auth/login') authenticated = true;
+    if (!authenticated) return route.fulfill({ status: 401, json: {} });
+    const empty = { items: [], total: 0, page: 1, page_size: 20 };
+    if (path === '/api/api-tokens' && request.method() === 'POST') {
+      const record = { ...apiToken, ...request.postDataJSON(), id: 'new-fixture-token' };
+      tokens.push(record);
+      return route.fulfill({ status: 201, json: { record, token: secretValue } });
+    }
+    const routes: Record<string, unknown> = {
+      '/api/auth/login': account, '/api/auth/session': account, '/api/overview': overview,
+      '/api/devices': devices, '/api/tasks': { ...empty, items: [selectedTask], total: 1 },
+      '/api/api-tokens': { ...empty, items: tokens, total: tokens.length },
+      '/api/task-overview': { tasks_total: 1, schedules_enabled: 0, runs_queued: 0, runs_active: 0, runs_succeeded: 0, runs_failed: 0 },
+    };
+    if (!(path in routes)) throw new Error('测试出现意外API路径：' + path);
+    return route.fulfill({ json: routes[path] });
+  });
+  await page.goto(basePath);
+  await page.getByLabel('账号', { exact: true }).fill(account.user.username);
+  await page.getByLabel('密码', { exact: true }).fill('synthetic-documents-password');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+}
+
+async function download(page: Page, target: Locator) {
+  const pending = page.waitForEvent('download');
+  await target.click();
+  const result = await pending;
+  expect(await result.failure()).toBeNull();
+  const path = await result.path();
+  if (!path) throw new Error('浏览器下载没有落盘');
+  return { filename: result.suggestedFilename(), contents: await readFile(path) };
+}
+
+test('管理员和成员均可进入文档中心，13项下载真实落盘且同版Skill校验一致', async ({ page }) => {
+  for (const role of ['admin', 'member'] as const) {
+    await enter(page, role);
+    await page.getByRole('navigation').getByRole('button', { name: /文档中心/ }).click();
+    await expect(page.getByRole('heading', { name: '文档中心', exact: true })).toBeVisible();
+    const downloaded = new Map<string, Buffer>();
+    const links = page.getByRole('link', { name: /^下载/ });
+    await expect(links).toHaveCount(13);
+    for (const link of await links.all()) {
+      const result = await download(page, link);
+      downloaded.set(result.filename, result.contents);
+    }
+    expect(downloaded.size).toBe(13);
+    const archive = downloaded.get('AutoJobs-MCP-Skill-2.1.1.zip')!;
+    expect(archive.subarray(0, 4)).toEqual(Buffer.from([80, 75, 3, 4]));
+    expect(downloaded.get('AutoJobs-MCP-Skill-2.1.1.SHA256SUMS.txt')!.toString('utf8')).toContain(createHash('sha256').update(archive).digest('hex'));
+    expect(downloaded.get('api-client.py')).toEqual(await readFile(resolve('../../docs/user/api-client.py')));
+    expect(downloaded.get('changelog.md')!.toString('utf8')).toContain('## 2.1.1');
+    await page.getByLabel('搜索资料').fill('查不到的内容');
+    await expect(page.getByText('没有符合条件的资料', { exact: false })).toBeVisible();
+    await page.getByLabel('搜索资料').fill('');
+    const evidence = resolve('../../docs/delivery/2026-12-03-v2.1.1/screenshots');
+    await mkdir(evidence, { recursive: true });
+    if (role === 'admin') await page.screenshot({ path: resolve(evidence, `document-center-desktop-${basePath === '/' ? 'root' : 'prefix'}.png`), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: resolve(evidence, `document-center-${role}-${basePath === '/' ? 'root' : 'prefix'}.png`), fullPage: true });
+    await page.unroute('**/api/**');
+    await page.context().clearCookies();
+  }
+});
+
+test('创建选择、签发后和既有令牌均可下载任务文档，秘密与默认配置不进入文件', async ({ page }) => {
+  await enter(page, 'admin');
+  await page.getByRole('navigation').getByRole('button', { name: /API 接入/ }).click();
+  await page.getByRole('button', { name: '生成令牌', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const output = dialog.getByRole('button', { name: '下载接入文档', exact: true });
+  await expect(output).toBeDisabled();
+  await dialog.getByRole('checkbox', { name: /订单汇总交付/ }).check();
+  const before = await download(page, output);
+  expect(before.filename).toContain(taskId);
+  const assertSafe = (contents: Buffer) => {
+    const markdown = contents.toString('utf8');
+    expect(markdown).toContain(taskId);
+    expect(markdown).toContain('input_file');
+    expect(markdown).toContain('api-client.py');
+    expect(markdown).toContain('/api/open/v1/');
+    for (const value of [secretValue, privateValue, session.csrf_token, apiToken.prefix, selectedTask.python, selectedTask.device_id]) expect(markdown).not.toContain(value);
+  };
+  assertSafe(before.contents);
+  expect(before.contents.toString('utf8')).toContain('未保存');
+  await dialog.getByLabel('名称 / 调用系统').fill('示例系统');
+  await dialog.getByRole('button', { name: '生成令牌', exact: true }).click();
+  await expect(dialog.getByLabel('认证令牌')).toHaveValue(secretValue);
+  assertSafe((await download(page, output)).contents);
+  await dialog.getByRole('button', { name: '已保存，关闭' }).click();
+  await page.getByRole('button', { name: '下载任务文档', exact: true }).first().click();
+  await expect(dialog.getByRole('button', { name: '保存修改', exact: true })).toHaveCount(0);
+  assertSafe((await download(page, output)).contents);
+});

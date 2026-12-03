@@ -1,6 +1,6 @@
 {
   "name": "autojobs-console",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.9.0",
@@ -8,11 +8,11 @@
     "node": ">=24.15.0 <25"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "python ../../scripts/build_document_center.py && vite --host 127.0.0.1",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "python ../../scripts/build_document_center.py && vue-tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

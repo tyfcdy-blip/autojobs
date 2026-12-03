@@ -20,7 +20,7 @@ codex mcp add autojobs --url https://automation.example.com/autojobs/api/mcp/ --
 
 将ZIP中的完整`autojobs-automation`文件夹放到项目的`.agents/skills/`下面，最终必须是`.agents/skills/autojobs-automation/SKILL.md`，保留references、scripts和assets，不能只复制一个MD文件。Codex支持这个项目级发现目录；如当前会话未发现技能，重新打开会话或重启Codex。[官方Skill目录说明](https://learn.chatgpt.com/docs/build-skills)
 
-更新旧Skill时，先将旧目录留存在发现目录以外，再用新版完整目录替换；如有本地自定义内容，先比较合并，不盲目覆盖。也可沿用已安装的用户级目录，不同时维护同名的项目级和用户级副本。保留现有MCP配置、秘密提供方式及业务项目，已连通时不重复注册、不重新签发有效令牌、不重新配对执行电脑。替换Skill不会改动中台任务或定时。分发包版本为2.1.0，基础MCP流程兼容2.0/2.0.1，外部HTTP章节仅适用于2.1。
+更新旧Skill时，先将旧目录留存在发现目录以外，再用新版完整目录替换；如有本地自定义内容，先比较合并，不盲目覆盖。也可沿用已安装的用户级目录，不同时维护同名的项目级和用户级副本。保留现有MCP配置、秘密提供方式及业务项目，已连通时不重复注册、不重新签发有效令牌、不重新配对执行电脑。替换Skill不会改动中台任务或定时。分发包版本为2.1.1，可从中台文档中心下载完整包和校验文件。基础MCP流程兼容2.0/2.0.1/2.1，外部HTTP章节适用于中台2.1或以上。
 
 上面的`codex mcp add`用于用户级MCP注册。若要将连接配置随项目保存，可以在可信项目的`.codex/config.toml`合并以下条目，只保存地址与环境变量名；已有配置保留，不整文件覆盖，也不要同时给同一个中台注册重复名称：
 

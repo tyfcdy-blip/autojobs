@@ -1,0 +1,208 @@
+{
+  "version": "2.1.1",
+  "base_commit": "b0dd55c8e1461522ab85b2c3716c177294358705",
+  "branch": "codex/v2.1.1",
+  "versions": {
+    "frontend": "2.1.1",
+    "backend": "2.1.1"
+  },
+  "documents": {
+    "version": "2.1.1",
+    "items": [
+      {
+        "id": "start",
+        "title": "快速开始",
+        "category": "使用入门",
+        "description": "从第一项任务的准备、试跑到自动执行。",
+        "filename": "getting-started.md",
+        "size_bytes": 2501,
+        "sha256": "4880f0d344f15fa92331ab8e7d38751a4c5d3d63bf355ef87fc636f985a787c1"
+      },
+      {
+        "id": "agent",
+        "title": "执行电脑接入",
+        "category": "使用入门",
+        "description": "Windows与Python、首次配对、启停和网络排查。",
+        "filename": "agent-setup.md",
+        "size_bytes": 2712,
+        "sha256": "6fcb684e6abafccf0bc4538f0a92577472c98bfa4ea3d69ffbaaec85f37596cc"
+      },
+      {
+        "id": "settings",
+        "title": "任务与参数规则",
+        "category": "任务开发",
+        "description": "参数类型、输入输出目录、环境复用和每日/Cron定时。",
+        "filename": "task-settings.md",
+        "size_bytes": 2917,
+        "sha256": "f65e6a64c60466458da3892a8c630140f45ab1bec0a2a746fcf68866048a2857"
+      },
+      {
+        "id": "scripts",
+        "title": "脚本编写与结果规范",
+        "category": "任务开发",
+        "description": "任务包、SDK、成功失败、停止与测试要求。",
+        "filename": "script-guide.md",
+        "size_bytes": 4039,
+        "sha256": "e69ca11b6ad26a35d327232f64459daae0f531650850cb8896ad5f0216917693"
+      },
+      {
+        "id": "skill-guide",
+        "title": "Codex与Skill接入",
+        "category": "任务开发",
+        "description": "完整安装Skill，复用MCP连接并按需求部署脚本。",
+        "filename": "skill-setup.md",
+        "size_bytes": 2422,
+        "sha256": "573835bcbc52ff327c05a6694ed263972055293465f76b8e19536f5324f342b2"
+      },
+      {
+        "id": "api",
+        "title": "HTTP API接口说明",
+        "category": "系统集成",
+        "description": "任务触发、查询状态、结果、授权及错误处理。",
+        "filename": "api-guide.md",
+        "size_bytes": 4914,
+        "sha256": "8c20d794de9489d6791995e0826b0193d13332d7f4ed748ab1d8e8ca18a81133"
+      },
+      {
+        "id": "client",
+        "title": "Python API调用示例",
+        "category": "系统集成",
+        "description": "标准库示例，支持传参、异步查询和中断后续查。",
+        "filename": "api-client.py",
+        "size_bytes": 10840,
+        "sha256": "f538ead5f41d42f76513dadc2ce2a3cf10664f953bebec8cc1c800bf5bf991c3"
+      },
+      {
+        "id": "accounts",
+        "title": "账号权限与通知",
+        "category": "平台维护",
+        "description": "个人/平台令牌、钉钉、离线等待和渠道维护。",
+        "filename": "accounts-notifications.md",
+        "size_bytes": 2266,
+        "sha256": "c7f664ed59628a1a25d7368568c7465521ce09970afcd6bb778e9a31595c574b"
+      },
+      {
+        "id": "changes",
+        "title": "系统更新日志",
+        "category": "平台维护",
+        "description": "逐版本查看新增功能、修改和兼容事项。",
+        "filename": "changelog.md",
+        "size_bytes": 2281,
+        "sha256": "eb4ed417e2a839d307a4ca40f643b98abab11d30d24ffc44d46f2782ef420e97"
+      },
+      {
+        "id": "full-standard",
+        "title": "完整AI脚本接入规范",
+        "category": "任务开发",
+        "description": "原有完整规范、CSV入口示例与同源SDK附录，可直接交给编写脚本的AI。",
+        "filename": "ai-script-standard.md",
+        "size_bytes": 21657,
+        "sha256": "5e4f245bf75dddeec0548165cfa4d39b90e5ef2bfe7a376152df7b7af72d223e"
+      },
+      {
+        "id": "sdk",
+        "title": "脚本SDK",
+        "category": "任务开发",
+        "description": "与执行端及Skill同源，保存为入口旁的script_sdk.py。",
+        "filename": "script_sdk.py",
+        "size_bytes": 4340,
+        "sha256": "8e13d24b4b88990ddf301287d7ea1cf7a629266cf0f0da4007735047359d00c6"
+      },
+      {
+        "id": "skill",
+        "title": "AutoJobs Skill完整包",
+        "category": "任务开发",
+        "description": "包含技能、模板、SDK、打包和上传工具。",
+        "filename": "AutoJobs-MCP-Skill-2.1.1.zip",
+        "size_bytes": 38094,
+        "sha256": "93e9fcc5b84a19e4f79b5f2d89b5e54f658a7894c36b08983d6ff6ec5030c30c"
+      },
+      {
+        "id": "sha",
+        "title": "Skill SHA256校验文件",
+        "category": "任务开发",
+        "description": "解压前核对压缩包完整性。",
+        "filename": "AutoJobs-MCP-Skill-2.1.1.SHA256SUMS.txt",
+        "size_bytes": 95,
+        "sha256": "4b1d71605dc1d3520fe2969291ed923478bf3a3a754e36c8b785faff06014236"
+      }
+    ]
+  },
+  "frontend_files": {
+    "assets/index-DgQonDZo.css": {
+      "sha256": "6a9c6ebf00a23bafb325b423590fdabeba2fa6265ffd0cececa5262c867b29a0",
+      "size_bytes": 17698
+    },
+    "assets/index-DwaLZzNl.js": {
+      "sha256": "50e8b4a3d4b38a9179a256789cefa5208b6c7749386f3211395606ae3c9fa79a",
+      "size_bytes": 221231
+    },
+    "documents/accounts-notifications.md": {
+      "sha256": "c7f664ed59628a1a25d7368568c7465521ce09970afcd6bb778e9a31595c574b",
+      "size_bytes": 2266
+    },
+    "documents/agent-setup.md": {
+      "sha256": "6fcb684e6abafccf0bc4538f0a92577472c98bfa4ea3d69ffbaaec85f37596cc",
+      "size_bytes": 2712
+    },
+    "documents/ai-script-standard.md": {
+      "sha256": "5e4f245bf75dddeec0548165cfa4d39b90e5ef2bfe7a376152df7b7af72d223e",
+      "size_bytes": 21657
+    },
+    "documents/api-client.py": {
+      "sha256": "f538ead5f41d42f76513dadc2ce2a3cf10664f953bebec8cc1c800bf5bf991c3",
+      "size_bytes": 10840
+    },
+    "documents/api-guide.md": {
+      "sha256": "8c20d794de9489d6791995e0826b0193d13332d7f4ed748ab1d8e8ca18a81133",
+      "size_bytes": 4914
+    },
+    "documents/AutoJobs-MCP-Skill-2.1.1.SHA256SUMS.txt": {
+      "sha256": "4b1d71605dc1d3520fe2969291ed923478bf3a3a754e36c8b785faff06014236",
+      "size_bytes": 95
+    },
+    "documents/AutoJobs-MCP-Skill-2.1.1.zip": {
+      "sha256": "93e9fcc5b84a19e4f79b5f2d89b5e54f658a7894c36b08983d6ff6ec5030c30c",
+      "size_bytes": 38094
+    },
+    "documents/catalog.json": {
+      "sha256": "7ed9f9ac1691e4856a6149da230b08e7464cff8615c1c1f15949d3d1c5310036",
+      "size_bytes": 4515
+    },
+    "documents/changelog.md": {
+      "sha256": "eb4ed417e2a839d307a4ca40f643b98abab11d30d24ffc44d46f2782ef420e97",
+      "size_bytes": 2281
+    },
+    "documents/getting-started.md": {
+      "sha256": "4880f0d344f15fa92331ab8e7d38751a4c5d3d63bf355ef87fc636f985a787c1",
+      "size_bytes": 2501
+    },
+    "documents/script-guide.md": {
+      "sha256": "e69ca11b6ad26a35d327232f64459daae0f531650850cb8896ad5f0216917693",
+      "size_bytes": 4039
+    },
+    "documents/script_sdk.py": {
+      "sha256": "8e13d24b4b88990ddf301287d7ea1cf7a629266cf0f0da4007735047359d00c6",
+      "size_bytes": 4340
+    },
+    "documents/skill-setup.md": {
+      "sha256": "573835bcbc52ff327c05a6694ed263972055293465f76b8e19536f5324f342b2",
+      "size_bytes": 2422
+    },
+    "documents/task-settings.md": {
+      "sha256": "f65e6a64c60466458da3892a8c630140f45ab1bec0a2a746fcf68866048a2857",
+      "size_bytes": 2917
+    },
+    "index.html": {
+      "sha256": "ae99409d565ec24e8733fc62af7fdc133bd93c5a9a9bb922a0fafb46a2fc0752",
+      "size_bytes": 479
+    }
+  },
+  "local_preview": {
+    "url": "http://127.0.0.1:5173/",
+    "catalog_version": "2.1.1",
+    "downloads": 13,
+    "compiled_app_imports_document_center": true
+  },
+  "production_updated": false
+}

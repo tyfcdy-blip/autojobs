@@ -24,7 +24,7 @@ AutoJobs中台负责保存任务、调度、记录结果和通知；真正的浏
 
 这是Codex支持的项目级Skill位置；未显示时重新打开会话或重启Codex。参见[官方Skill目录说明](https://learn.chatgpt.com/docs/build-skills)。
 
-同事已有旧版时，使用`AutoJobs-MCP-Skill-2.1.0.zip`及同名SHA256文件先校验，再备份旧目录至发现目录以外，比较保留自定义内容后替换整个`autojobs-automation`目录，不只替换SKILL.md。已配置好的MCP地址与有效令牌继续沿用，无需重新签发、重复注册或重新配对电脑；重新打开会话即可检查新版。已有业务目录、任务和定时不受更换Skill影响。回退只需恢复旧Skill目录，不回滚中台。
+同事已有旧版时，从2.1.1文档中心下载`AutoJobs-MCP-Skill-2.1.1.zip`及同名SHA256文件先校验，再备份旧目录至发现目录以外，比较保留自定义内容后替换整个`autojobs-automation`目录，不只替换SKILL.md。已配置好的MCP地址与有效令牌继续沿用，无需重新签发、重复注册或重新配对电脑；重新打开会话即可检查新版。已有业务目录、任务和定时不受更换Skill影响。回退只需恢复旧Skill目录，不回滚中台。入口和资料发布规则见[文档中心说明](document-center.md)。
 
 4. 配置中台MCP地址和Token。地址形式为`https://你的域名/中台路径/api/mcp/`，Token通过`AUTOJOBS_MCP_TOKEN`环境变量提供给启动Codex的进程，不放进聊天或项目文件。CLI注册命令如下，替换示例地址：
 
