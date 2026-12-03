@@ -8,16 +8,16 @@ import { ApiError, errorMessage } from '../api';
 import { useAction } from '../useAction';
 import { downloadTaskApiGuide } from '../taskApiGuide';
 import AppDialog from './AppDialog.vue';
-const props = defineProps<{ api: Api; user?: Session['user']; token?: ApiToken; documentsOnly?: boolean }>();
+const props = defineProps<{ api: Api; user?: Session['user']; token?: ApiToken; documentsOnly?: boolean; fixedTask?: Task }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
-const name = ref(props.token?.name || ''), scope = ref<ApiDataScope>(props.token?.data_scope || 'personal');
-const selected = ref<string[]>([...(props.token?.allowed_task_ids || [])]), execute = ref(props.token ? props.token.scopes.includes('runs:execute') : true);
+const name = ref(props.token?.name || (props.fixedTask ? `${props.fixedTask.name.slice(0, 65)} API` : '')), scope = ref<ApiDataScope>(props.token?.data_scope || 'personal');
+const selected = ref<string[]>([...(props.token?.allowed_task_ids || (props.fixedTask ? [props.fixedTask.id] : []))]), execute = ref(props.token ? props.token.scopes.includes('runs:execute') : true);
 const days = ref(90), resetExpiry = ref(false), validation = ref(''), tasks = ref<Task[]>([]), loading = ref(true), loadError = ref('');
 const secret = ref(''), visible = ref(false), copyStatus = ref('');
 const action = useAction();
 let controller: AbortController | undefined;
 const ownerId = computed(() => props.token?.created_by || props.user?.id);
-const available = computed(() => tasks.value.filter(task => (scope.value === 'platform' || task.created_by === ownerId.value) && (!props.documentsOnly || props.token?.allowed_task_ids.includes(task.id))));
+const available = computed(() => tasks.value.filter(task => (!props.fixedTask || task.id === props.fixedTask.id) && (scope.value === 'platform' || task.created_by === ownerId.value) && (!props.documentsOnly || props.token?.allowed_task_ids.includes(task.id))));
 const selectedTasks = computed(() => available.value.filter(task => selected.value.includes(task.id)));
 const downloadNotice = ref(''), downloadError = ref('');
 function download(task: Task) {
@@ -29,7 +29,7 @@ function download(task: Task) {
   } catch { downloadError.value = '文档下载失败，请重试或检查浏览器下载权限。'; }
 }
 const unavailableIds = computed(() => selected.value.filter(id => !available.value.some(task => task.id === id)));
-watch(scope, () => { selected.value = selected.value.filter(id => available.value.some(task => task.id === id)); });
+watch(scope, () => { selected.value = props.fixedTask ? [props.fixedTask.id] : selected.value.filter(id => available.value.some(task => task.id === id)); });
 async function loadTasks() {
   controller?.abort(); const current = new AbortController(); controller = current; loading.value = true; loadError.value = '';
   try {
@@ -59,6 +59,7 @@ function save() {
   if (loading.value || loadError.value) { validation.value = '请先完成可授权任务的读取。'; return; }
   if (!name.value.trim() || name.value.length > 80 || /[\u0000-\u001f\u007f]/.test(name.value)) { validation.value = '名称请填写1–80个字符，不含控制字符。'; return; }
   if ((!props.token || resetExpiry.value) && (!Number.isInteger(days.value) || days.value < 1 || days.value > 365)) { validation.value = '有效期请填写1–365的整数天数。'; return; }
+  if (props.fixedTask && (selected.value.length !== 1 || selected.value[0] !== props.fixedTask.id || !available.value.some(task => task.id === props.fixedTask!.id))) { validation.value = '请在可授权范围内选择当前任务；管理员为他人的任务创建令牌时须显式选择全平台范围。'; return; }
   if (selected.value.length > 500) { validation.value = '单个令牌最多授权500个任务。'; return; }
   if (unavailableIds.value.length) { validation.value = '请先移除失效或当前范围内不可授权的任务。'; return; }
   const body: ApiTokenInput = { name: name.value.trim(), data_scope: scope.value, scopes: execute.value ? ['runs:read','runs:execute'] : ['runs:read'], allowed_task_ids: [...selected.value] };
@@ -90,8 +91,8 @@ onBeforeUnmount(() => { controller?.abort(); secret.value = ''; });
     <p v-if="validation || action.error.value" class="alert danger" role="alert">{{ validation || action.error.value }}</p>
     <label for="api-token-name">名称 / 调用系统</label><input id="api-token-name" v-model="name" maxlength="80" required :disabled="action.pending.value" />
     <label for="api-token-scope">任务授权范围</label><select id="api-token-scope" v-model="scope" :disabled="action.pending.value || user?.role !== 'admin'"><option value="personal">仅签发人本人的任务</option><option v-if="user?.role === 'admin'" value="platform">全平台任务</option></select>
-    <p class="footnote">授权始终受签发账号当前权限上限限制；管理员编辑他人令牌也不能突破该账号的任务权限。</p><label class="checkbox-row"><input v-model="execute" type="checkbox" :disabled="action.pending.value" />允许触发运行</label><p class="footnote">始终保留本令牌的历史运行查询权限；不允许修改脚本、定时、电脑或机器人。</p>
-    <fieldset :disabled="action.pending.value || loading"><legend>可执行任务（可多选）</legend><p v-if="loading" role="status">正在读取可授权任务…</p><p v-else-if="loadError" class="alert warning" role="alert">{{ loadError }} <button type="button" @click="loadTasks">重试</button></p><p v-else-if="!available.length" class="muted">当前范围暂无可授权任务。</p><div class="api-task-options"><div v-for="task in available" :key="task.id" class="guide-task-row"><label class="checkbox-row"><input v-model="selected" :value="task.id" type="checkbox" />{{ task.name }} <span class="footnote">{{ task.created_by_username || '历史任务' }}</span></label><button type="button" :disabled="!selected.includes(task.id) || Boolean(loadError)" @click="download(task)">下载接入文档</button></div></div><p v-for="id in unavailableIds" :key="id" class="alert warning">失效或不可授权的任务：{{ id }} <button type="button" @click="selected = selected.filter(value => value !== id)">移除</button></p></fieldset>
+    <p v-if="fixedTask" class="notice">仅授权当前任务：{{ fixedTask.name }}。管理员为他人的任务创建令牌时，请选择全平台范围；白名单仍仅包含这一个任务。</p><p class="footnote">授权始终受签发账号当前权限上限限制；管理员编辑他人令牌也不能突破该账号的任务权限。</p><label class="checkbox-row"><input v-model="execute" type="checkbox" :disabled="action.pending.value" />允许触发运行</label><p class="footnote">始终保留本令牌的历史运行查询权限；不允许修改脚本、定时、电脑或机器人。</p>
+    <fieldset :disabled="action.pending.value || loading"><legend>{{ fixedTask ? '可执行任务（仅当前任务）' : '可执行任务（可多选）' }}</legend><p v-if="loading" role="status">正在读取可授权任务…</p><p v-else-if="loadError" class="alert warning" role="alert">{{ loadError }} <button type="button" @click="loadTasks">重试</button></p><p v-else-if="!available.length" class="muted">当前范围暂无可授权任务。</p><div class="api-task-options"><div v-for="task in available" :key="task.id" class="guide-task-row"><label class="checkbox-row"><input v-model="selected" :value="task.id" type="checkbox" :disabled="Boolean(fixedTask)" />{{ task.name }} <span class="footnote">{{ task.created_by_username || '历史任务' }}</span></label><button type="button" :disabled="!selected.includes(task.id) || Boolean(loadError)" @click="download(task)">下载接入文档</button></div></div><p v-for="id in unavailableIds" :key="id" class="alert warning">失效或不可授权的任务：{{ id }} <button type="button" @click="selected = selected.filter(value => value !== id)">移除</button></p></fieldset>
     <p class="footnote">下载不代表授权；未保存的选择须保存后生效。已选择{{ selected.length }}个任务；未选择任何任务时不能触发运行。切换范围会移除不再可授权的选择。</p>
     <label v-if="token" class="checkbox-row"><input v-model="resetExpiry" type="checkbox" :disabled="action.pending.value" />重新设置有效期（从本次保存时起计算）</label>
     <template v-if="!token || resetExpiry"><label for="api-token-days">有效期（天）</label><input id="api-token-days" v-model.number="days" type="number" min="1" max="365" step="1" required :disabled="action.pending.value" /></template><p v-else class="footnote">保留当前到期时间，不自动延长。</p>

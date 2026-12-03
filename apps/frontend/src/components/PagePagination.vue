@@ -15,4 +15,12 @@ function changePage(page: number) {
   if (target !== props.page) emit('change', target);
 }
 </script>
-<template><div class="table-footer"><span class="footnote">共 {{ total }} 条</span><nav class="pagination" aria-label="列表分页"><label>每页条数 <select aria-label="每页条数" :value="pageSize" :disabled="pending" @change="changeSize"><option v-for="size in pageSizes" :key="size" :value="size">{{ size }} 条/页</option></select></label><button :disabled="page <= 1 || pending" @click="changePage(page - 1)">上一页</button><span>第 {{ page }} / {{ pages }} 页</span><button :disabled="page >= pages || pending" @click="changePage(page + 1)">下一页</button></nav></div></template>
+<template>
+  <div class="table-footer">
+    <span class="footnote">共 {{ total }} 条</span>
+    <nav class="pagination" aria-label="列表分页">
+      <label class="pagination-size">每页条数 <select aria-label="每页条数" :value="pageSize" :disabled="pending" @change="changeSize"><option v-for="size in pageSizes" :key="size" :value="size">{{ size }} 条/页</option></select></label>
+      <div class="pagination-pages"><button :disabled="page <= 1 || pending" @click="changePage(page - 1)">上一页</button><span>第 {{ page }} / {{ pages }} 页</span><button :disabled="page >= pages || pending" @click="changePage(page + 1)">下一页</button></div>
+    </nav>
+  </div>
+</template>

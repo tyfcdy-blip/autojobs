@@ -1,10 +1,6 @@
 # 使用 Codex 从需求到任务部署
 
-从文档中心下载完整AutoJobs Skill ZIP与SHA256文件，先校验压缩包摘要，再解压完整autojobs-automation目录到项目的.agents/skills/。保留scripts、assets和references，不能只复制SKILL.md。旧版先备份到发现目录之外，比较保留自定义内容后替换。
-
-```powershell
-Get-FileHash -Algorithm SHA256 .\AutoJobs-MCP-Skill-2.1.1.zip
-```
+从文档中心下载完整AutoJobs Skill ZIP。系统发布时核对资料，下载时自动检查完整性，通过后再保存，无需另行下载校验文件。解压完整autojobs-automation目录到项目的.agents/skills/，保留scripts、assets和references，不能只复制SKILL.md。旧版先备份到发现目录之外，比较保留自定义内容后替换。下载失败可重试；持续失败请联系管理员重新发布资料。
 
 ## 首次连接
 

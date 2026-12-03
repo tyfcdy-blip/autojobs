@@ -58,7 +58,7 @@ onBeforeUnmount(() => { sessionController?.abort(); logoutController?.abort(); a
       <main class="main-content"><p v-if="logoutError" role="alert" class="alert danger">退出失败：{{ logoutError }} 当前登录仍保留，请重试。</p>
         <TaskOverview v-if="section === 'overview'" :api="api" @schedules="openSchedules" />
         <DeviceDashboard v-if="section === 'overview' || section === 'devices'" :key="section" :api="api" :section="section" :can-manage="user.role === 'admin'" />
-        <TasksPage v-else-if="section === 'tasks' || section === 'environments'" :key="section" :api="api" :environment-only="section === 'environments'" :initial-schedule="initialSchedule" />
+        <TasksPage v-else-if="section === 'tasks' || section === 'environments'" :key="section" :api="api" :environment-only="section === 'environments'" :initial-schedule="initialSchedule" :user="user" />
         <RunsPage v-else-if="section === 'runs'" :api="api" />
         <NotificationsPage v-else-if="section === 'notifications'" :api="api" :can-manage="user.role === 'admin'" />
         <ApiAccessPage v-else-if="section === 'api'" :api="api" :user="user" @open-documents="navigate('documents')" />

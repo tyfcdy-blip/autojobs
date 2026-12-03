@@ -17,12 +17,24 @@ export function canReadDocument(entry: LibraryDocument): boolean {
   return /\.(?:md|py|txt)$/.test(entry.filename);
 }
 
+/** 旧版清单继续兼容；校验工件不作为面向用户的独立资料。 */
+export function isUserDocument(entry: LibraryDocument): boolean {
+  return entry.id !== 'sha' && !/\.SHA256SUMS\.txt$/i.test(entry.filename);
+}
+
 /** 只读取清单登记的文本，并核对发布摘要，避免把SPA兜底页或旧副本显示成正文。 */
 export async function readDocument(entry: LibraryDocument, signal: AbortSignal): Promise<string> {
-  const limit = 512 * 1024;
-  if (!canReadDocument(entry) || entry.size_bytes > limit) throw new Error('此资源请下载查看');
+  if (!canReadDocument(entry) || entry.size_bytes > 512 * 1024) throw new Error('此资源请下载查看');
+  return new TextDecoder('utf-8', { fatal: true }).decode(await readVerifiedResource(entry, signal));
+}
+
+/** 发布端先核对工件；下载端再核对收到的完整字节，校验通过后才允许保存。 */
+export async function readVerifiedResource(entry: LibraryDocument, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  const limit = 5 * 1024 * 1024;
+  if (!Number.isSafeInteger(entry.size_bytes) || entry.size_bytes < 1 || entry.size_bytes > limit) throw new Error('资料大小超限');
+  const combinedSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
   const response = await fetch(documentUrl(entry.filename), {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]), redirect: 'error', cache: 'no-store', credentials: 'omit',
+    signal: combinedSignal, redirect: 'error', cache: 'no-store', credentials: 'omit',
   });
   if (!response.ok || !response.body) throw new Error('正文不可用');
   const reader = response.body.getReader();
@@ -39,12 +51,12 @@ export async function readDocument(entry: LibraryDocument, signal: AbortSignal):
       chunks.push(part.value);
     }
   } finally { reader.releaseLock(); }
-  if (length !== entry.size_bytes || signal.aborted) throw new Error('正文不完整');
+  if (length !== entry.size_bytes || combinedSignal.aborted) throw new Error('资料不完整');
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const digest = Array.from(hash, value => value.toString(16).padStart(2, '0')).join('');
-  if (digest !== entry.sha256) throw new Error('正文摘要不一致，请刷新资料');
-  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  if (digest !== entry.sha256 || combinedSignal.aborted) throw new Error('资料摘要不一致，请刷新资料');
+  return bytes;
 }

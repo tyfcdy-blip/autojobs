@@ -55,7 +55,7 @@ async function download(page: Page, target: Locator) {
   return { filename: result.suggestedFilename(), contents: await readFile(path) };
 }
 
-test('管理员和成员可分栏阅读全部资料，13项下载保留且版本品牌正确', async ({ page }) => {
+test('管理员和成员可分栏阅读12项用户资料，安装包自动校验且版本品牌正确', async ({ page }) => {
   for (const role of ['admin', 'member'] as const) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await enter(page, role);
@@ -68,8 +68,8 @@ test('管理员和成员可分栏阅读全部资料，13项下载保留且版本
     await page.getByRole('navigation').getByRole('button', { name: /文档中心/ }).click();
     await expect(page.getByRole('heading', { name: '文档中心', exact: true })).toBeVisible();
     const downloaded = new Map<string, Buffer>();
-    const catalog = (await (await page.request.get(basePath + 'documents/catalog.json')).json()).items as Array<{ id: string; title: string; filename: string }>;
-    const groups: Array<[string, string[]]> = [['使用指南', ['start', 'agent', 'settings', 'scripts', 'accounts']], ['API 参考', ['api', 'client']], ['资源与 Skill', ['skill-guide', 'full-standard', 'sdk', 'skill', 'sha']], ['版本记录', ['changes']]];
+    const catalog = (await (await page.request.get(basePath + 'documents/catalog.json')).json()).items as Array<{ id: string; title: string; filename: string; sha256: string }>;
+    const groups: Array<[string, string[]]> = [['使用指南', ['start', 'agent', 'settings', 'scripts', 'accounts']], ['API 参考', ['api', 'client']], ['资源与 Skill', ['skill-guide', 'full-standard', 'sdk', 'skill']], ['版本记录', ['changes']]];
     for (const [name, identifiers] of groups) {
       await page.getByRole('tab', { name, exact: true }).click();
       for (const identifier of identifiers) {
@@ -82,14 +82,18 @@ test('管理员和成员可分栏阅读全部资料，13项下载保留且版本
           expect((await page.locator('.document-reader').innerText()).length).toBeGreaterThan(20);
         }
         else await expect(page.getByRole('heading', { name: '完整安装包', exact: true })).toBeVisible();
-        const result = await download(page, page.locator('.document-toolbar a[download]'));
+        const result = await download(page, entry.filename.endsWith('.zip') ? page.locator('.document-toolbar').getByRole('button', { name: '下载' + entry.title, exact: true }) : page.locator('.document-toolbar a[download]'));
         downloaded.set(result.filename, result.contents);
+        if (entry.filename.endsWith('.zip')) await expect(page.getByRole('status')).toContainText('安装包校验通过');
       }
     }
-    expect(downloaded.size).toBe(13);
+    expect(downloaded.size).toBe(12);
     const archive = downloaded.get('AutoJobs-MCP-Skill-2.1.1.zip')!;
     expect(archive.subarray(0, 4)).toEqual(Buffer.from([80, 75, 3, 4]));
-    expect(downloaded.get('AutoJobs-MCP-Skill-2.1.1.SHA256SUMS.txt')!.toString('utf8')).toContain(createHash('sha256').update(archive).digest('hex'));
+    expect(createHash('sha256').update(archive).digest('hex')).toBe(catalog.find(entry => entry.id === 'skill')!.sha256);
+    await page.getByRole('tab', { name: '资源与 Skill', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: '选择文档' })).not.toContainText('SHA256');
+    await page.getByRole('tab', { name: '版本记录', exact: true }).click();
     expect(downloaded.get('api-client.py')).toEqual(await readFile(resolve('../../docs/user/api-client.py')));
     expect(downloaded.get('changelog.md')!.toString('utf8')).toContain('## 2.1.1');
     await page.getByLabel('搜索本页签文档').fill('查不到的内容');
@@ -98,7 +102,7 @@ test('管理员和成员可分栏阅读全部资料，13项下载保留且版本
     await page.getByRole('tab', { name: '使用指南', exact: true }).click();
     await page.getByRole('navigation', { name: '选择文档' }).getByRole('button', { name: '快速开始', exact: true }).click();
     await expect(page.getByRole('button', { name: '复制全文', exact: true })).toBeEnabled();
-    const evidence = resolve('../../docs/delivery/2026-12-03-document-reading/screenshots');
+    const evidence = resolve('../../docs/delivery/2026-12-03-task-docs-usability/screenshots');
     await mkdir(evidence, { recursive: true });
     if (role === 'admin') await page.screenshot({ path: resolve(evidence, `document-center-desktop-${basePath === '/' ? 'root' : 'prefix'}.png`), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -111,6 +115,27 @@ test('管理员和成员可分栏阅读全部资料，13项下载保留且版本
     await page.unroute('**/api/**');
     await page.context().clearCookies();
   }
+});
+
+test('安装包损坏时阻止保存，重试通过后再触发浏览器下载', async ({ page }) => {
+  let corrupt = true, saved = 0;
+  page.on('download', () => { saved++; });
+  await page.route('**/documents/AutoJobs-MCP-Skill-2.1.1.zip', route => corrupt
+    ? route.fulfill({ status: 200, body: 'synthetic corrupted archive' }) : route.continue());
+  await enter(page, 'member');
+  await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: /文档中心/ }).click();
+  await page.getByRole('tab', { name: '资源与 Skill', exact: true }).click();
+  await page.getByRole('navigation', { name: '选择文档' }).getByRole('button').filter({ hasText: 'AutoJobs Skill完整包' }).click();
+  const target = page.getByRole('button', { name: '下载完整 Skill', exact: true });
+  await target.click();
+  await expect(page.getByRole('alert')).toContainText('未保存文件');
+  expect(saved).toBe(0);
+  await expect(target).toBeEnabled();
+  corrupt = false;
+  const result = await download(page, target);
+  expect(result.filename).toBe('AutoJobs-MCP-Skill-2.1.1.zip');
+  await expect(page.getByRole('status')).toContainText('安装包校验通过');
+  expect(saved).toBe(1);
 });
 
 test('在线正文复制、章节内滚动、代码复制与正文失败重试', async ({ page, context }) => {

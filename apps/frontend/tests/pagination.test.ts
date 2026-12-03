@@ -48,7 +48,7 @@ describe('共享分页边界', () => {
     const first = usePagination(), second = usePagination(); first.page.value = 2;
     first.changePageSize(100); expect(first.page.value).toBe(2);
     first.changePageSize(50); expect(first.page.value).toBe(1); expect(first.pageSize.value).toBe(50);
-    expect(second.pageSize.value).toBe(20);
+    expect(second.pageSize.value).toBe(10);
   });
 });
 const cases = [
@@ -78,7 +78,7 @@ describe('所有列表真实API参数与响应页数', () => {
     const wrapper = mount(component as typeof TasksPage, { props: { api: createApi(vi.fn()), ...props } });
     try {
       await flushPromises();
-      expect(calls.at(-1)!.searchParams.get('page_size')).toBe('20');
+      expect(calls.at(-1)!.searchParams.get('page_size')).toBe('10');
       if (path.endsWith('/versions')) { await wrapper.findAll('button').find(button => button.text() === '脚本版本')!.trigger('click'); }
       if (path === '/api/runs') { await wrapper.get('#run-state').setValue('failed'); await wrapper.get('#run-operation').setValue('prepare'); await wrapper.get('#run-source').setValue('manual'); await flushPromises(); }
       await wrapper.findAll('button').find(button => button.text() === '下一页')!.trigger('click'); await flushPromises();
@@ -101,7 +101,7 @@ describe('所有列表真实API参数与响应页数', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string) => {
       const url = new URL(input, 'http://synthetic.test'); calls.push(url);
       if (shrinking && url.searchParams.get('page') === '1') return waiting.promise;
-      return response({ items: [], total: shrinking ? total : 80, page: Number(url.searchParams.get('page')), page_size: 20 });
+      return response({ items: [], total: shrinking ? total : 40, page: Number(url.searchParams.get('page')), page_size: Number(url.searchParams.get('page_size')) });
     }));
     const wrapper = mount(AccountsPage, { props: { api: createApi(vi.fn()), currentUserId: 'test' } });
     try {
@@ -113,8 +113,8 @@ describe('所有列表真实API参数与响应页数', () => {
       const before = calls.length;
       const previous = wrapper.findAll('button').find(button => button.text() === '上一页')!;
       await previous.trigger('click'); await previous.trigger('click'); await flushPromises();
-      expect(calls).toHaveLength(before + 1); expect(calls.at(-1)!.searchParams.get('page')).toBe('1'); expect(calls.at(-1)!.searchParams.get('page_size')).toBe('20');
-      waiting.resolve(response({ items: [], total, page: 1, page_size: 20 })); await flushPromises();
+      expect(calls).toHaveLength(before + 1); expect(calls.at(-1)!.searchParams.get('page')).toBe('1'); expect(calls.at(-1)!.searchParams.get('page_size')).toBe('10');
+      waiting.resolve(response({ items: [], total, page: 1, page_size: 10 })); await flushPromises();
       expect(wrapper.text()).toContain('第 1 / 1 页'); expect(calls).toHaveLength(before + 1);
     } finally { wrapper.unmount(); }
   });

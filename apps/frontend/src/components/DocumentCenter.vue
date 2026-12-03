@@ -2,21 +2,22 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { version } from '../../package.json';
 import { documentUrl, parseDocumentLibrary, type DocumentLibrary } from '../documentLibrary';
-import { canReadDocument, documentTab, documentTabs, readDocument, type DocumentTab } from '../documentReading';
+import { canReadDocument, documentTab, documentTabs, isUserDocument, readDocument, readVerifiedResource, type DocumentTab } from '../documentReading';
 import DocumentReader from './DocumentReader.vue';
 
 defineEmits<{ openApi: [] }>();
 const library = ref<DocumentLibrary>(), loading = ref(false), libraryError = ref('');
 const tab = ref<DocumentTab>('guides'), search = ref(''), selectedId = ref(''), directoryOpen = ref(false);
 const source = ref(''), reading = ref(false), readingError = ref(''), copyStatus = ref('');
+const downloading = ref(false), downloadStatus = ref(''), downloadError = ref('');
 const outline = ref<Array<{ id: string; text: string; level: number }>>([]), activeHeading = ref('');
 const readingPane = ref<HTMLElement>();
 const remembered: Partial<Record<DocumentTab, string>> = {};
-let catalogController: AbortController | undefined, readingController: AbortController | undefined;
+let catalogController: AbortController | undefined, readingController: AbortController | undefined, downloadController: AbortController | undefined;
 let catalogGeneration = 0, readingGeneration = 0;
 const visibleDocuments = computed(() => {
   const words = search.value.trim().toLocaleLowerCase();
-  return library.value?.items.filter(entry => documentTab(entry) === tab.value
+  return library.value?.items.filter(entry => isUserDocument(entry) && documentTab(entry) === tab.value
     && (!words || [entry.title, entry.description, entry.filename].join(' ').toLocaleLowerCase().includes(words))) ?? [];
 });
 const selected = computed(() => visibleDocuments.value.find(entry => entry.id === selectedId.value));
@@ -47,6 +48,7 @@ async function loadLibrary() {
   } finally { if (generation === catalogGeneration) loading.value = false; }
 }
 async function loadSelected() {
+  downloadController?.abort(); downloading.value = false; downloadStatus.value = ''; downloadError.value = '';
   readingController?.abort(); const request = new AbortController(); readingController = request;
   const generation = ++readingGeneration;
   source.value = ''; readingError.value = ''; copyStatus.value = ''; outline.value = []; activeHeading.value = '';
@@ -65,6 +67,23 @@ async function loadSelected() {
   } finally { if (generation === readingGeneration) reading.value = false; }
 }
 watch(selected, loadSelected);
+async function downloadPackage() {
+  const entry = selected.value;
+  if (!entry || !entry.filename.endsWith('.zip') || downloading.value) return;
+  downloadController?.abort(); const request = new AbortController(); downloadController = request;
+  downloading.value = true; downloadStatus.value = ''; downloadError.value = '';
+  try {
+    const bytes = await readVerifiedResource(entry, request.signal);
+    if (request.signal.aborted || selected.value !== entry) return;
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = entry.filename;
+    document.body.append(anchor);
+    try { anchor.click(); } finally { anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    downloadStatus.value = '安装包校验通过，已请求下载，请在浏览器下载列表确认。';
+  } catch {
+    if (!request.signal.aborted) downloadError.value = '安装包下载或完整性校验失败，未保存文件。请重试；持续失败请联系管理员重新发布资料。';
+  } finally { if (downloadController === request) downloading.value = false; }
+}
 async function copyFullText() {
   const generation = readingGeneration;
   try { await navigator.clipboard.writeText(source.value); if (generation === readingGeneration) copyStatus.value = '已复制全文'; }
@@ -88,7 +107,7 @@ function updatePosition() {
 }
 function setOutline(value: Array<{ id: string; text: string; level: number }>) { outline.value = value; activeHeading.value = value[0]?.id ?? ''; }
 onMounted(loadLibrary);
-onBeforeUnmount(() => { ++catalogGeneration; ++readingGeneration; catalogController?.abort(); readingController?.abort(); });
+onBeforeUnmount(() => { ++catalogGeneration; ++readingGeneration; catalogController?.abort(); readingController?.abort(); downloadController?.abort(); });
 </script>
 
 <template>
@@ -111,18 +130,20 @@ onBeforeUnmount(() => { ++catalogGeneration; ++readingGeneration; catalogControl
         </div>
       </aside>
       <article v-if="selected" class="document-article" aria-labelledby="document-title">
-        <div class="document-toolbar"><span>{{ currentTab.title }} <span aria-hidden="true">/</span> {{ selected.title }}</span><div><button v-if="readable" :disabled="reading || !source" @click="copyFullText">复制全文</button><a :href="documentUrl(selected.filename)" :download="selected.filename" :aria-label="'下载' + selected.title">下载 {{ selected.filename.split('.').pop()?.toUpperCase() }}</a></div></div>
+        <div class="document-toolbar"><span>{{ currentTab.title }} <span aria-hidden="true">/</span> {{ selected.title }}</span><div><button v-if="readable" :disabled="reading || !source" @click="copyFullText">复制全文</button><button v-if="selected.filename.endsWith('.zip')" :disabled="downloading" :aria-label="'下载' + selected.title" @click="downloadPackage">{{ downloading ? '正在校验…' : '下载 ZIP' }}</button><a v-else :href="documentUrl(selected.filename)" :download="selected.filename" :aria-label="'下载' + selected.title">下载 {{ selected.filename.split('.').pop()?.toUpperCase() }}</a></div></div>
         <p v-if="copyStatus" class="copy-status" role="status">{{ copyStatus }}</p>
+        <p v-if="downloadStatus" class="copy-status" role="status">{{ downloadStatus }}</p>
+        <p v-if="downloadError" class="alert warning" role="alert">{{ downloadError }}</p>
         <div ref="readingPane" class="document-scroll" tabindex="0" aria-label="文档正文" @scroll.passive="updatePosition">
           <div class="article-intro"><span class="article-category">{{ currentTab.title }}</span><h1 id="document-title">{{ selected.title }}</h1><p>{{ selected.description }}</p></div>
           <p v-if="reading" role="status" class="reading-message">正在打开文档…</p>
           <div v-else-if="readingError" class="alert warning" role="alert">{{ readingError }} <button @click="loadSelected">重新打开</button></div>
           <DocumentReader v-else-if="readable && source" :key="selected.id" :source="source" :filename="selected.filename" :hide-title="true" @outline="setOutline" />
-          <div v-else-if="!readable" class="package-resource"><div class="package-symbol" aria-hidden="true">AJ</div><h2>完整安装包</h2><p>包含技能说明、脚本模板、SDK、打包和上传工具。下载后保留整个目录，按“Codex与Skill接入”完成安装。</p><a :href="documentUrl(selected.filename)" :download="selected.filename">下载完整 Skill</a><dl><dt>文件</dt><dd>{{ selected.filename }}</dd><dt>大小</dt><dd>{{ (selected.size_bytes / 1024).toFixed(1) }} KB</dd><dt>SHA256</dt><dd><code>{{ selected.sha256 }}</code></dd></dl><p class="muted">请同时下载校验文件。已有有效的 MCP 连接可继续使用。</p></div>
+          <div v-else-if="!readable" class="package-resource"><div class="package-symbol" aria-hidden="true">AJ</div><h2>完整安装包</h2><p>包含技能说明、脚本模板、SDK、打包和上传工具。下载后保留整个目录，按“Codex与Skill接入”完成安装。</p><button class="primary" :disabled="downloading" @click="downloadPackage">{{ downloading ? '正在下载并校验…' : '下载完整 Skill' }}</button><dl><dt>文件</dt><dd>{{ selected.filename }}</dd><dt>大小</dt><dd>{{ (selected.size_bytes / 1024).toFixed(1) }} KB</dd></dl><p class="muted">发布与下载时自动校验安装包，无需另外下载校验文件。已有有效的 MCP 连接可继续使用。</p></div>
         </div>
       </article>
       <div v-else class="document-empty" role="status"><h2>没有匹配的文档</h2><p>请调整关键词，或切换上方页签。</p><button @click="search = ''">清空搜索</button></div>
-      <aside class="document-outline" aria-label="本页章节"><strong>本页内容</strong><nav v-if="outline.length"><button v-for="entry in outline" :key="entry.id" :class="{ current: activeHeading === entry.id, nested: entry.level > 2 }" :aria-current="activeHeading === entry.id ? 'location' : undefined" @click="jumpTo(entry.id)">{{ entry.text }}</button></nav><p v-else>{{ readable ? '正文内容' : '资源下载与校验' }}</p></aside>
+      <aside class="document-outline" aria-label="本页章节"><strong>本页内容</strong><nav v-if="outline.length"><button v-for="entry in outline" :key="entry.id" :class="{ current: activeHeading === entry.id, nested: entry.level > 2 }" :aria-current="activeHeading === entry.id ? 'location' : undefined" @click="jumpTo(entry.id)">{{ entry.text }}</button></nav><p v-else>{{ readable ? '正文内容' : '资源下载' }}</p></aside>
     </div>
     <div v-else-if="!loading" class="empty-state"><p>文档目录暂时不可用</p><button @click="loadLibrary">重新加载</button></div>
   </section>

@@ -3,13 +3,15 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import DocumentCenter from '../src/components/DocumentCenter.vue';
 import { documentUrl, parseDocumentLibrary, type LibraryDocument } from '../src/documentLibrary';
-import { readDocument } from '../src/documentReading';
+import { isUserDocument, readDocument, readVerifiedResource } from '../src/documentReading';
 
 const sources: Record<string, string> = {
   'start.md': '# 快速开始\n\n## 准备\n\n阅读**真实正文**，按指南操作。\n\n## 执行\n\n确认结果。\n\n#### 深层章节\n\n层级导航。\n',
   'settings.md': '# 参数规则\n\n## 配置\n\n```json\n{"count": 1}\n```\n',
   'api.md': '# HTTP API\n\n## 接口\n\n|方法|用途|\n|---|---|\n|POST|触发|\n',
   'changelog.md': '# 更新日志\n\n## 2.1.1\n\n在线浏览。\n',
+  'skill.zip': 'PK synthetic resource',
+  'skill.SHA256SUMS.txt': 'synthetic checksum',
 };
 function documentEntry(id: string, title: string, category: string, filename: string): LibraryDocument {
   const body = sources[filename] || 'synthetic resource';
@@ -77,9 +79,80 @@ it('ZIP展示下载资料而不读取二进制正文，切换页签可用键盘'
   await wrapper.get('#document-tab-resources').trigger('click'); await flushPromises();
   expect(wrapper.text()).toContain('完整安装包');
   expect(wrapper.find('.document-reader').exists()).toBe(false);
-  expect(wrapper.get('a[download="skill.zip"]').attributes('href')).toContain('documents/skill.zip');
+  expect(wrapper.findAll('button').some(button => button.text() === '下载完整 Skill')).toBe(true);
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('skill.zip'))).toBe(false);
   wrapper.unmount();
+});
+
+it('校验文件保留清单兼容但不展示为用户资料', async () => {
+  const checksum = documentEntry('sha', 'Skill SHA256校验文件', '任务开发', 'skill.SHA256SUMS.txt');
+  vi.mocked(fetch).mockImplementation(async url => String(url).endsWith('catalog.json')
+    ? new Response(JSON.stringify({ ...library, items: [...entries, checksum] })) : responseFor(String(url)));
+  expect(isUserDocument(checksum)).toBe(false);
+  expect(isUserDocument({ ...checksum, id: 'legacy-checksum' })).toBe(false);
+  const wrapper = mount(DocumentCenter); await waitForText(wrapper, '真实正文');
+  await wrapper.get('#document-tab-resources').trigger('click'); await flushPromises();
+  expect(wrapper.get('nav[aria-label="选择文档"]').text()).not.toContain('SHA256');
+  expect(wrapper.get('.directory-count').text()).toContain('1 份资料');
+  wrapper.unmount();
+});
+
+it('安装包校验长度、摘要、失败响应、超限和取消，拒绝损坏内容', async () => {
+  const entry = entries[3]!, signal = new AbortController().signal;
+  expect(new TextDecoder().decode(await readVerifiedResource(entry, signal))).toBe(sources['skill.zip']);
+  for (const modified of [{ ...entry, sha256: '0'.repeat(64) }, { ...entry, size_bytes: 1 }, { ...entry, size_bytes: entry.size_bytes + 1 }, { ...entry, size_bytes: 6 * 1024 * 1024 }]) {
+    await expect(readVerifiedResource(modified, signal)).rejects.toThrow();
+  }
+  const cancelled = new AbortController(); cancelled.abort();
+  await expect(readVerifiedResource(entry, cancelled.signal)).rejects.toThrow();
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('error', { status: 503 }));
+  await expect(readVerifiedResource(entry, signal)).rejects.toThrow();
+});
+
+it('下载失败不保存，重试校验通过后仅保存一次且回收链接', async () => {
+  const create = vi.fn(() => 'blob:verified-package'), revoke = vi.fn();
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  let damaged = true;
+  vi.mocked(fetch).mockImplementation(async url => String(url).endsWith('skill.zip') && damaged
+    ? new Response('damaged') : responseFor(String(url)));
+  const wrapper = mount(DocumentCenter); await waitForText(wrapper, '真实正文');
+  await wrapper.get('#document-tab-resources').trigger('click'); await flushPromises();
+  const download = wrapper.findAll('button').find(button => button.text() === '下载完整 Skill')!;
+  await download.trigger('click');
+  await vi.waitFor(() => expect(wrapper.text()).toContain('未保存文件'));
+  expect(create).not.toHaveBeenCalled(); expect(click).not.toHaveBeenCalled();
+  damaged = false;
+  await download.trigger('click');
+  await vi.waitFor(() => expect(wrapper.text()).toContain('安装包校验通过'));
+  expect(create).toHaveBeenCalledTimes(1); expect(click).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('a[download="skill.zip"]')).toBeNull();
+  await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:verified-package'), { timeout: 2000 });
+  wrapper.unmount();
+});
+
+it('安装包请求遇超时中止，切换资料后晚到包不能触发保存', async () => {
+  const deadline = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+  const create = vi.fn();
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = create; });
+  let release!: (response: Response) => void;
+  let packageSignal: AbortSignal | undefined;
+  vi.mocked(fetch).mockImplementation((url, options) => {
+    if (String(url).endsWith('skill.zip')) {
+      packageSignal = options?.signal as AbortSignal;
+      return new Promise(resolve => { release = resolve; });
+    }
+    return Promise.resolve(responseFor(String(url)));
+  });
+  const wrapper = mount(DocumentCenter); await waitForText(wrapper, '真实正文');
+  await wrapper.get('#document-tab-resources').trigger('click'); await flushPromises();
+  await wrapper.findAll('button').find(button => button.text() === '下载完整 Skill')!.trigger('click');
+  expect(timeout).toHaveBeenCalledWith(12000);
+  deadline.abort(); expect(packageSignal?.aborted).toBe(true);
+  await wrapper.get('#document-tab-guides').trigger('click');
+  release(responseFor('skill.zip')); await flushPromises();
+  expect(create).not.toHaveBeenCalled(); wrapper.unmount();
 });
 
 it('目录和正文分别支持失败重试，不把失败响应显示成文章', async () => {
