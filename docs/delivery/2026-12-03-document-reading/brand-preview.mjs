@@ -1,0 +1,34 @@
+import { chromium } from '../../../apps/frontend/node_modules/@playwright/test/index.mjs';
+import { readFile } from 'node:fs/promises';
+
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+page.on('pageerror', error => console.error(error.message));
+const session = { user: { id: 'brand-preview', username: 'preview.admin', role: 'admin' }, csrf_token: 'preview-only' };
+let authenticated = false;
+await page.route('**/api/**', async route => {
+  const url = new URL(route.request().url());
+  if (url.pathname.endsWith('/auth/session')) return route.fulfill({ status: authenticated ? 200 : 401, json: authenticated ? session : { detail: 'unauthorized' } });
+  if (url.pathname.endsWith('/overview')) return route.fulfill({ json: { devices_total: 0, devices_online: 0, devices_offline: 0, devices_busy: 0, devices_needs_attention: 0 } });
+  if (url.pathname.endsWith('/task-overview')) return route.fulfill({ json: { tasks_total: 0, schedules_enabled: 0, runs_queued: 0, runs_active: 0, runs_succeeded: 0, runs_failed: 0 } });
+  return route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20, heartbeat_interval_seconds: 15, offline_after_seconds: 60 } });
+});
+await page.goto('http://127.0.0.1:5182/');
+await page.getByRole('heading', { name: '登录中台' }).waitFor();
+if (!await page.locator('.login-brand img').evaluate(img => img.complete && img.naturalWidth > 0)) throw new Error('登录品牌图未加载');
+await page.screenshot({ path: 'docs/delivery/2026-12-03-document-reading/brand-login.png', fullPage: true });
+authenticated = true;
+await page.reload();
+await page.locator('.product-author').waitFor();
+const { version } = JSON.parse(await readFile('apps/frontend/package.json', 'utf8'));
+if (await page.locator('.product-version').textContent() !== `v${version}`) throw new Error('版本与package.json不一致');
+if (await page.locator('.product-author strong').textContent() !== '@iexi') throw new Error('作者错误');
+await page.screenshot({ path: 'docs/delivery/2026-12-03-document-reading/brand-sidebar.png', fullPage: true });
+await page.setViewportSize({ width: 390, height: 844 });
+const footer = page.locator('.product-meta');
+if (!await footer.isVisible()) throw new Error('移动布局版本作者不可见');
+const box = await footer.boundingBox();
+if (!box || box.x < 0 || box.x + box.width > 390) throw new Error('移动布局footer溢出');
+await page.screenshot({ path: 'docs/delivery/2026-12-03-document-reading/brand-mobile.png', fullPage: true });
+console.log(JSON.stringify({ version, author: '@iexi', loginLogo: true, mobileFooter: true, favicon: await page.locator('link[rel=icon]').first().getAttribute('href') }));
+await browser.close();

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { usePagination } from '../usePagination';
 import type { Api } from '../api';
 import type { Session } from '../contracts';
 import { validateBasePath } from '../basePath';
@@ -11,9 +12,10 @@ import AppDialog from './AppDialog.vue';
 import McpTokenEditor from './McpTokenEditor.vue';
 import PagePagination from './PagePagination.vue';
 const props = defineProps<{ api: Api; user?: Session['user'] }>();
-const page = ref(1), editorOpen = ref(false), revoking = ref<McpToken>(), notice = ref('');
+const { page, pageSize, changePageSize } = usePagination();
+const editorOpen = ref(false), revoking = ref<McpToken>(), notice = ref('');
 const action = useAction();
-const snapshot = usePolling(() => page.value, signal => props.api.mcpTokens(page.value, signal));
+const snapshot = usePolling(() => [page.value, pageSize.value], signal => props.api.mcpTokens(page.value, signal, pageSize.value));
 const endpoint = computed(() => new URL(`${validateBasePath(import.meta.env.BASE_URL)}api/mcp/`, location.origin).href);
 const command = computed(() => `codex mcp add autojobs --url "${endpoint.value}" --bearer-token-env-var AUTOJOBS_MCP_TOKEN`);
 function state(token: McpToken) {
@@ -46,7 +48,7 @@ function revoke() {
     <div v-else class="table-scroll"><table class="device-table"><thead><tr><th>名称 / 前缀</th><th>持有人 / 范围</th><th>权限</th><th>状态</th><th>到期 / 最近使用</th><th>操作</th></tr></thead><tbody>
       <tr v-for="token in snapshot.data.value.items" :key="token.id"><td><strong>{{ token.name }}</strong><span class="cell-secondary">{{ token.prefix }}…</span></td><td>{{ token.created_by_username }}<span class="cell-secondary">{{ token.data_scope === 'platform' ? '全平台' : '仅本人任务' }}</span></td><td>{{ mcpProfileLabels[token.profile] }}</td><td><span class="badge" :class="state(token) === '有效' ? 'success' : 'neutral'">{{ state(token) }}</span></td><td>{{ formatTime(token.expires_at) }}<span class="cell-secondary">{{ token.last_used_at ? formatTime(token.last_used_at) : '尚未使用' }}</span></td><td><button :disabled="Boolean(token.revoked_at) || action.pending.value" @click="revoking = token">撤销</button></td></tr>
     </tbody></table></div>
-    <PagePagination v-if="snapshot.data.value" :page="page" :total="snapshot.data.value.total" :page-size="snapshot.data.value.page_size" :pending="snapshot.pending.value" @change="page = $event" />
+    <PagePagination v-if="snapshot.data.value" :page="page" :total="snapshot.data.value.total" :page-size="snapshot.data.value.page_size" :pending="snapshot.pending.value" @change="page = $event" @page-size-change="changePageSize" />
   </section>
   <McpTokenEditor v-if="editorOpen" :api="api" :user="user" @close="editorOpen = false" @created="snapshot.refresh()" />
   <AppDialog v-if="revoking" title="撤销访问令牌" labelledby="mcp-revoke-title" @close="!action.pending.value && (revoking = undefined)">

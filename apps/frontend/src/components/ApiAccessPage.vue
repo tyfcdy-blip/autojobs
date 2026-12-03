@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { usePagination } from '../usePagination';
 import type { Api } from '../api';
 import type { Session } from '../contracts';
 import { taskApiRoot } from '../taskApiGuide';
@@ -14,11 +15,12 @@ const props = defineProps<{ api: Api; user?: Session['user'] }>();
 const emit = defineEmits<{ openDocuments: [] }>();
 const documentsOnly = ref(false);
 function openTaskDocuments(token: ApiToken) { editing.value = token; documentsOnly.value = true; editorOpen.value = true; }
-const page = ref(1), editorOpen = ref(false), revoking = ref<ApiToken>(), notice = ref('');
+const { page, pageSize, changePageSize } = usePagination();
+const editorOpen = ref(false), revoking = ref<ApiToken>(), notice = ref('');
 const editing = ref<ApiToken>();
 const action = useAction();
 function edit(token?: ApiToken) { documentsOnly.value = false; editing.value = token; editorOpen.value = true; }
-const snapshot = usePolling(() => page.value, signal => props.api.apiTokens(page.value, signal));
+const snapshot = usePolling(() => [page.value, pageSize.value], signal => props.api.apiTokens(page.value, signal, pageSize.value));
 const endpoint = computed(() => taskApiRoot(location.origin, import.meta.env.BASE_URL));
 
 function state(token: ApiToken) {
@@ -45,7 +47,7 @@ function revoke() {
     <div v-else class="table-scroll"><table class="device-table"><thead><tr><th>名称 / 前缀</th><th>持有人 / 范围</th><th>权限 / 可执行任务</th><th>状态</th><th>到期 / 最近使用</th><th>操作</th></tr></thead><tbody>
       <tr v-for="token in snapshot.data.value.items" :key="token.id"><td><strong>{{ token.name }}</strong><span class="cell-secondary">{{ token.prefix }}…</span></td><td>{{ token.created_by_username }}<span class="cell-secondary">{{ token.data_scope === 'platform' ? '全平台' : '仅本人任务' }}</span></td><td>{{ token.scopes.includes('runs:execute') ? '触发与查询' : '仅查询' }}<span class="cell-secondary">已授权 {{ token.allowed_task_ids.length }} 个任务</span></td><td><span class="badge" :class="state(token) === '有效' ? 'success' : 'neutral'">{{ state(token) }}</span></td><td>{{ formatTime(token.expires_at) }}<span class="cell-secondary">{{ token.last_used_at ? formatTime(token.last_used_at) : '尚未使用' }}</span></td><td><button @click="openTaskDocuments(token)">下载任务文档</button> <button :disabled="Boolean(token.revoked_at) || action.pending.value" @click="edit(token)">编辑</button> <button :disabled="Boolean(token.revoked_at) || action.pending.value" @click="revoking = token">撤销</button></td></tr>
     </tbody></table></div>
-    <PagePagination v-if="snapshot.data.value" :page="page" :total="snapshot.data.value.total" :page-size="snapshot.data.value.page_size" :pending="snapshot.pending.value" @change="page = $event" />
+    <PagePagination v-if="snapshot.data.value" :page="page" :total="snapshot.data.value.total" :page-size="snapshot.data.value.page_size" :pending="snapshot.pending.value" @change="page = $event" @page-size-change="changePageSize" />
   </section>
   <ApiTokenEditor v-if="editorOpen" :api="api" :user="user" :token="editing" :documents-only="documentsOnly" @close="editorOpen = false" @saved="snapshot.refresh()" />
   <AppDialog v-if="revoking" title="撤销访问令牌" labelledby="mcp-revoke-title" @close="!action.pending.value && (revoking = undefined)">

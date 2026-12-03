@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import type { Api } from '../api';
 import { errorMessage } from '../api';
 import type { Session } from '../contracts';
+import BrandLockup from './BrandLockup.vue';
 
 const props = defineProps<{ api: Api; notice: string }>();
 const emit = defineEmits<{ authenticated: [user: Session['user']] }>();
@@ -23,7 +24,7 @@ onBeforeUnmount(() => { controller?.abort(); password.value = ''; });
 
 <template>
   <main class="login-page">
-    <div class="login-brand"><strong class="wordmark">autojobs</strong><span>自动化控制中台</span></div>
+    <div class="login-brand"><BrandLockup /><span>自动化控制中台</span></div>
     <section class="login-panel panel" aria-labelledby="login-title">
       <div class="eyebrow">管理员工作台</div>
       <h1 id="login-title">登录中台</h1>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
@@ -22,6 +23,9 @@ def command(arguments: list[str]) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evidence-dir", type=Path, default=ROOT / "docs/delivery/2026-12-03-v2.1.1")
+    args = parser.parse_args()
     dist = ROOT / "apps/frontend/dist"
     name = "autojobs-document-check-" + uuid4().hex[:12]
     started = False
@@ -50,6 +54,7 @@ def main() -> None:
                         raise
                     time.sleep(0.2)
             assert b"/autojobs/assets/" in index
+            assert b"/autojobs/brand/favicon-32.png" in index and b"/autojobs/autojobs/" not in index
             with opener.open(root + "documents/catalog.json", timeout=5) as response:
                 catalog = json.load(response)
             verified = []
@@ -60,14 +65,24 @@ def main() -> None:
                 assert hashlib.sha256(payload).hexdigest() == entry["sha256"]
                 assert payload == (dist / "documents" / entry["filename"]).read_bytes()
                 verified.append(entry["filename"])
+            brand_files = []
+            for asset in sorted((dist / "brand").glob("*.png")):
+                with opener.open(root + "brand/" + asset.name, timeout=5) as response:
+                    payload = response.read()
+                assert payload == asset.read_bytes() and payload.startswith(b"\x89PNG\r\n\x1a\n")
+                brand_files.append(asset.name)
+            with opener.open(root + "marked-notice.html", timeout=5) as response:
+                notice = response.read()
+            assert notice == (dist / "marked-notice.html").read_bytes() and b"Marked 18.4.0" in notice
             receipt = {"version": catalog["version"], "nginx_image": "nginx:1.31.1", "base_path": "/autojobs/",
-                       "verified_downloads": verified, "index_prefix_verified": True, "all_hashes_match": True}
+                       "verified_downloads": verified, "verified_brand_assets": brand_files, "third_party_notice_verified": True, "index_prefix_verified": True, "all_hashes_match": True}
         finally:
             if started:
                 command(["docker", "stop", "--time", "5", name])
                 assert command(["docker", "ps", "-aq", "--filter", "name=^/" + name + "$"]) == ""
     receipt["temporary_container_removed"] = True
-    evidence = ROOT / "docs/delivery/2026-12-03-v2.1.1/static-site.json"
+    args.evidence_dir.mkdir(parents=True, exist_ok=True)
+    evidence = args.evidence_dir / "static-site.json"
     evidence.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(receipt, ensure_ascii=False))
 

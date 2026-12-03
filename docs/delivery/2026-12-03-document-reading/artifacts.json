@@ -1,0 +1,107 @@
+{
+  "version": "2.1.1",
+  "base_commit": "14016de7e0f174d8421d15eeb67db775c374aa0f",
+  "frontend_static_files": {
+    "assets/index-8YyCQ8QF.css": {
+      "size_bytes": 27730,
+      "sha256": "32f9355bed0713b5c3531fbd94d777b5e9c64cc6cb82f687890182e3c09b8276"
+    },
+    "assets/index-DimO7gsC.js": {
+      "size_bytes": 288662,
+      "sha256": "db2ac0c225ee087235d0de88a4293a7ab2509556be6aba032dea483a3a1bd730"
+    },
+    "brand/autojobs-mark.png": {
+      "size_bytes": 508802,
+      "sha256": "a29117838d9fd6816f7c5e43a069f9f5198aadb21e40dd77076c8cc075c1c8b4"
+    },
+    "brand/favicon-192.png": {
+      "size_bytes": 18056,
+      "sha256": "3ab78f71cfd51005279ca57b6577a721c87c01545c02e9f2cdf10bd501ee0b40"
+    },
+    "brand/favicon-32.png": {
+      "size_bytes": 1530,
+      "sha256": "15c08d64f8c5b357784bfd50147483e7d6a0cd42ee97f09a8a50c49195957458"
+    },
+    "documents/accounts-notifications.md": {
+      "size_bytes": 2266,
+      "sha256": "c7f664ed59628a1a25d7368568c7465521ce09970afcd6bb778e9a31595c574b"
+    },
+    "documents/agent-setup.md": {
+      "size_bytes": 2712,
+      "sha256": "6fcb684e6abafccf0bc4538f0a92577472c98bfa4ea3d69ffbaaec85f37596cc"
+    },
+    "documents/ai-script-standard.md": {
+      "size_bytes": 21657,
+      "sha256": "5e4f245bf75dddeec0548165cfa4d39b90e5ef2bfe7a376152df7b7af72d223e"
+    },
+    "documents/api-client.py": {
+      "size_bytes": 10840,
+      "sha256": "f538ead5f41d42f76513dadc2ce2a3cf10664f953bebec8cc1c800bf5bf991c3"
+    },
+    "documents/api-guide.md": {
+      "size_bytes": 4914,
+      "sha256": "8c20d794de9489d6791995e0826b0193d13332d7f4ed748ab1d8e8ca18a81133"
+    },
+    "documents/AutoJobs-MCP-Skill-2.1.1.SHA256SUMS.txt": {
+      "size_bytes": 95,
+      "sha256": "4b1d71605dc1d3520fe2969291ed923478bf3a3a754e36c8b785faff06014236"
+    },
+    "documents/AutoJobs-MCP-Skill-2.1.1.zip": {
+      "size_bytes": 38094,
+      "sha256": "93e9fcc5b84a19e4f79b5f2d89b5e54f658a7894c36b08983d6ff6ec5030c30c"
+    },
+    "documents/catalog.json": {
+      "size_bytes": 4515,
+      "sha256": "ec6167be9bc58293c323ade6d6057de78a8bed92bbd5d060b1a9f6ca69feb3a2"
+    },
+    "documents/changelog.md": {
+      "size_bytes": 2685,
+      "sha256": "54ca6df9554c81d4c4fa87354b78f93661794d7f842641859379e4120bad96fb"
+    },
+    "documents/getting-started.md": {
+      "size_bytes": 2501,
+      "sha256": "4880f0d344f15fa92331ab8e7d38751a4c5d3d63bf355ef87fc636f985a787c1"
+    },
+    "documents/script-guide.md": {
+      "size_bytes": 4039,
+      "sha256": "e69ca11b6ad26a35d327232f64459daae0f531650850cb8896ad5f0216917693"
+    },
+    "documents/script_sdk.py": {
+      "size_bytes": 4340,
+      "sha256": "8e13d24b4b88990ddf301287d7ea1cf7a629266cf0f0da4007735047359d00c6"
+    },
+    "documents/skill-setup.md": {
+      "size_bytes": 2422,
+      "sha256": "573835bcbc52ff327c05a6694ed263972055293465f76b8e19536f5324f342b2"
+    },
+    "documents/task-settings.md": {
+      "size_bytes": 2917,
+      "sha256": "f65e6a64c60466458da3892a8c630140f45ab1bec0a2a746fcf68866048a2857"
+    },
+    "index.html": {
+      "size_bytes": 668,
+      "sha256": "0a851222bd2bfbb698460021a6ef3afd057f260c575277a7d81486327c61b0c7"
+    },
+    "marked-notice.html": {
+      "size_bytes": 3181,
+      "sha256": "e9007dab5ad0db04e58fbdfbf1180756d889a5fada6185d754562128d8bf635d"
+    }
+  },
+  "browser_stats": {
+    "startTime": "2026-12-03T03:11:45.046Z",
+    "duration": 27343.695,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "developer": "@iexi",
+  "markdown_dependency": {
+    "name": "marked",
+    "version": "18.4.0",
+    "license": "MIT",
+    "usage": "lexer tokens rendered as Vue nodes",
+    "notice_asset": "marked-notice.html"
+  },
+  "production_updated": false
+}

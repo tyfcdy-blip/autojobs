@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { usePagination } from '../usePagination';
 import type { Api } from '../api';
 import { formatTime } from '../presentation';
 import { usePolling } from '../usePolling';
+import PagePagination from './PagePagination.vue';
 import DeviceStatus from './DeviceStatus.vue';
 import DeviceDetail from './DeviceDetail.vue';
 import PairingDialog from './PairingDialog.vue';
 import { useDetailNavigation } from '../useDetailNavigation';
 
 const props = defineProps<{ api: Api; section: 'overview' | 'devices'; canManage?: boolean }>();
-const page = ref(1), pairingOpen = ref(false);
+const { page, pageSize, changePageSize } = usePagination();
+const pairingOpen = ref(false);
 const { selectedId, open: selectDevice, close } = useDetailNavigation();
-const { data: snapshot, error, pending, updatedAt, refresh } = usePolling(() => page.value, async signal => {
-  const [overview, devices] = await Promise.all([props.api.overview(signal), props.api.devices(page.value, signal)]);
+const { data: snapshot, error, pending, updatedAt, refresh } = usePolling(() => [page.value, pageSize.value], async signal => {
+  const [overview, devices] = await Promise.all([props.api.overview(signal), props.api.devices(page.value, signal, pageSize.value)]);
   return { overview, devices };
 });
-const pageCount = computed(() => snapshot.value ? Math.max(1, Math.ceil(snapshot.value.devices.total / snapshot.value.devices.page_size)) : 1);
 const metrics = computed(() => {
   const overview = snapshot.value?.overview;
   return [
@@ -40,7 +42,8 @@ const metrics = computed(() => {
     <div v-if="!snapshot" class="empty-state" role="status"><h3>{{ pending ? '正在读取电脑状态…' : '暂时无法读取电脑' }}</h3><p class="muted">{{ pending ? '连接信息由执行端心跳上报。' : '恢复连接后可刷新重试。' }}</p></div>
     <div v-else-if="!snapshot.devices.items.length" class="empty-state"><h3>{{ page === 1 ? '还没有接入的执行电脑' : '这一页没有电脑' }}</h3><p class="muted">{{ page === 1 ? canManage ? '生成一次性配对码，在目标电脑的执行端完成连接。' : '请联系平台管理员接入执行电脑。' : '列表可能已更新，请返回上一页。' }}</p><button v-if="page === 1 && canManage" class="primary" @click="pairingOpen = true">连接第一台电脑</button><button v-else-if="page > 1" @click="page = Math.max(1, page - 1)">返回上一页</button></div>
     <div v-else class="table-scroll"><table class="device-table"><thead><tr><th scope="col">电脑</th><th scope="col">连接状态</th><th scope="col">执行状态</th><th scope="col">最近观测任务</th><th scope="col">最近心跳</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead><tbody><tr v-for="device in snapshot.devices.items" :key="device.id" :class="{ selected: selectedId === device.id }"><td><strong>{{ device.name }}</strong><span class="cell-secondary">{{ device.machine.hostname }}</span></td><td><DeviceStatus :device="device" kind="connection" /></td><td><DeviceStatus :device="device" kind="execution" /></td><td><span class="task-id">{{ device.last_active_run?.task_id || (device.availability === 'busy' ? '其他任务占用中' : '无可见活动记录') }}</span><span v-if="!device.worker_online" class="cell-secondary">执行程序状态未确认</span></td><td class="time-cell">{{ formatTime(device.last_seen_at) }}</td><td><button class="link-button" :aria-label="`查看详情：${device.name}`" @click="selectDevice(device.id)">查看详情</button></td></tr></tbody></table></div>
-    <div v-if="snapshot" class="table-footer"><span class="footnote">心跳间隔 {{ snapshot.devices.heartbeat_interval_seconds }} 秒 · 超过 {{ snapshot.devices.offline_after_seconds }} 秒未收到新心跳判定离线</span><nav aria-label="电脑列表分页" class="pagination"><button :disabled="page <= 1 || pending" @click="page--">上一页</button><span>第 {{ page }} / {{ pageCount }} 页</span><button :disabled="page >= pageCount || pending" @click="page++">下一页</button></nav></div>
+    <p v-if="snapshot" class="footnote">心跳间隔 {{ snapshot.devices.heartbeat_interval_seconds }} 秒 · 超过 {{ snapshot.devices.offline_after_seconds }} 秒未收到新心跳判定离线</p>
+    <PagePagination v-if="snapshot" :page="page" :total="snapshot.devices.total" :page-size="snapshot.devices.page_size" :pending="pending" @change="page = $event" @page-size-change="changePageSize" />
   </section>
   <p class="page-note">离线或本机执行程序未在线时，占用显示为“待确认”。最近活动仅为观测记录。</p>
   </template>

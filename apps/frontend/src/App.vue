@@ -14,7 +14,10 @@ import AccountsPage from './components/AccountsPage.vue';
 import DocumentCenter from './components/DocumentCenter.vue';
 import { accountRoleLabels } from './accountContracts';
 import type { ScheduleFilter } from './taskForm';
+import BrandLockup from './components/BrandLockup.vue';
+import { version } from '../package.json';
 import './platform.css';
+import './brand.css';
 
 const user = ref<Session['user'] | null>(null), checking = ref(true), sessionError = ref(''), notice = ref(''), logoutPending = ref(false), logoutError = ref('');
 const sections = { overview: '总览', tasks: '任务管理', devices: '执行电脑', runs: '运行记录', environments: '环境管理', notifications: '通知中心', mcp: 'MCP 接入', api: 'API 接入', accounts: '账号管理', documents: '文档中心' };
@@ -44,12 +47,12 @@ onBeforeUnmount(() => { sessionController?.abort(); logoutController?.abort(); a
 </script>
 
 <template>
-  <main v-if="checking || sessionError" class="session-screen"><strong class="wordmark">autojobs</strong><p v-if="checking" role="status">正在确认登录状态…</p><template v-else><p class="alert warning" role="alert">{{ sessionError }}</p><button class="primary" @click="restoreSession">重新连接</button></template></main>
+  <main v-if="checking || sessionError" class="session-screen"><BrandLockup /><p v-if="checking" role="status">正在确认登录状态…</p><template v-else><p class="alert warning" role="alert">{{ sessionError }}</p><button class="primary" @click="restoreSession">重新连接</button></template></main>
   <LoginPage v-else-if="!user" :api="api" :notice="notice" @authenticated="authenticated" />
   <div v-else class="app-shell">
-    <aside class="sidebar"><div class="brand"><strong class="wordmark">autojobs</strong><span>自动化控制中台</span></div>
+    <aside class="sidebar"><div class="brand"><BrandLockup /><span>自动化控制中台</span></div>
       <nav class="main-nav" aria-label="主导航"><button v-for="([key, label], index) in navigation" :key="key" :class="{ active: section === key }" :aria-current="section === key ? 'page' : undefined" @click="navigate(key)"><span class="nav-symbol" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>{{ label }}</button></nav>
-      <div class="sidebar-footer"><span class="status-dot"></span>中台管理工作区</div>
+      <div class="sidebar-footer product-meta"><span class="product-version">v{{ version }}</span><span class="product-author">开发者 <strong>@iexi</strong></span></div>
     </aside>
     <div class="workspace"><header class="topbar"><div class="breadcrumb">中台 <span aria-hidden="true">/</span> <strong>{{ sections[section] }}</strong></div><div class="account"><span>{{ user.username }} <span class="role-label">{{ accountRoleLabels[user.role] }}</span></span><button class="quiet" :disabled="logoutPending" @click="logout">{{ logoutPending ? '正在退出…' : '退出登录' }}</button></div></header>
       <main class="main-content"><p v-if="logoutError" role="alert" class="alert danger">退出失败：{{ logoutError }} 当前登录仍保留，请重试。</p>

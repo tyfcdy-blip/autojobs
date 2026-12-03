@@ -4,6 +4,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { overview, page as devices, session } from '../tests/fixtures';
 import { task } from '../tests/platform-fixtures';
+import pkg from '../package.json' with { type: 'json' };
 
 const taskId = 'f1de9ec3-709d-4dc3-8889-be4950947548';
 const secretValue = 'ajapi_' + 'S'.repeat(43);
@@ -41,7 +42,7 @@ async function enter(page: Page, role: 'admin' | 'member') {
   await page.getByLabel('账号', { exact: true }).fill(account.user.username);
   await page.getByLabel('密码', { exact: true }).fill('synthetic-documents-password');
   await page.getByRole('button', { name: '登录', exact: true }).click();
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '主导航' })).toBeVisible();
 }
 
 async function download(page: Page, target: Locator) {
@@ -54,17 +55,36 @@ async function download(page: Page, target: Locator) {
   return { filename: result.suggestedFilename(), contents: await readFile(path) };
 }
 
-test('管理员和成员均可进入文档中心，13项下载真实落盘且同版Skill校验一致', async ({ page }) => {
+test('管理员和成员可分栏阅读全部资料，13项下载保留且版本品牌正确', async ({ page }) => {
   for (const role of ['admin', 'member'] as const) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await enter(page, role);
+    await expect(page.locator('.product-meta')).toContainText('v' + pkg.version);
+    await expect(page.locator('.product-meta')).toContainText('@iexi');
+    expect(await page.locator('.brand-mark').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    const favicon = page.locator('link[rel="icon"][sizes="32x32"]');
+    expect(await favicon.getAttribute('href')).toBe(basePath + 'brand/favicon-32.png');
+    expect((await page.request.get((await favicon.getAttribute('href'))!)).status()).toBe(200);
     await page.getByRole('navigation').getByRole('button', { name: /文档中心/ }).click();
     await expect(page.getByRole('heading', { name: '文档中心', exact: true })).toBeVisible();
     const downloaded = new Map<string, Buffer>();
-    const links = page.getByRole('link', { name: /^下载/ });
-    await expect(links).toHaveCount(13);
-    for (const link of await links.all()) {
-      const result = await download(page, link);
-      downloaded.set(result.filename, result.contents);
+    const catalog = (await (await page.request.get(basePath + 'documents/catalog.json')).json()).items as Array<{ id: string; title: string; filename: string }>;
+    const groups: Array<[string, string[]]> = [['使用指南', ['start', 'agent', 'settings', 'scripts', 'accounts']], ['API 参考', ['api', 'client']], ['资源与 Skill', ['skill-guide', 'full-standard', 'sdk', 'skill', 'sha']], ['版本记录', ['changes']]];
+    for (const [name, identifiers] of groups) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      for (const identifier of identifiers) {
+        const entry = catalog.find(entry => entry.id === identifier)!;
+        await page.getByRole('navigation', { name: '选择文档' }).getByRole('button').filter({ hasText: entry.title }).click();
+        await expect(page.locator('#document-title')).toHaveText(entry.title);
+        if (!entry.filename.endsWith('.zip')) {
+          await expect(page.getByRole('button', { name: '复制全文', exact: true })).toBeEnabled();
+          await expect(page.locator('.document-reader')).toBeVisible();
+          expect((await page.locator('.document-reader').innerText()).length).toBeGreaterThan(20);
+        }
+        else await expect(page.getByRole('heading', { name: '完整安装包', exact: true })).toBeVisible();
+        const result = await download(page, page.locator('.document-toolbar a[download]'));
+        downloaded.set(result.filename, result.contents);
+      }
     }
     expect(downloaded.size).toBe(13);
     const archive = downloaded.get('AutoJobs-MCP-Skill-2.1.1.zip')!;
@@ -72,18 +92,50 @@ test('管理员和成员均可进入文档中心，13项下载真实落盘且同
     expect(downloaded.get('AutoJobs-MCP-Skill-2.1.1.SHA256SUMS.txt')!.toString('utf8')).toContain(createHash('sha256').update(archive).digest('hex'));
     expect(downloaded.get('api-client.py')).toEqual(await readFile(resolve('../../docs/user/api-client.py')));
     expect(downloaded.get('changelog.md')!.toString('utf8')).toContain('## 2.1.1');
-    await page.getByLabel('搜索资料').fill('查不到的内容');
-    await expect(page.getByText('没有符合条件的资料', { exact: false })).toBeVisible();
-    await page.getByLabel('搜索资料').fill('');
-    const evidence = resolve('../../docs/delivery/2026-12-03-v2.1.1/screenshots');
+    await page.getByLabel('搜索本页签文档').fill('查不到的内容');
+    await expect(page.getByText('没有符合条件的文档', { exact: true })).toBeVisible();
+    await page.getByLabel('搜索本页签文档').fill('');
+    await page.getByRole('tab', { name: '使用指南', exact: true }).click();
+    await page.getByRole('navigation', { name: '选择文档' }).getByRole('button', { name: '快速开始', exact: true }).click();
+    await expect(page.getByRole('button', { name: '复制全文', exact: true })).toBeEnabled();
+    const evidence = resolve('../../docs/delivery/2026-12-03-document-reading/screenshots');
     await mkdir(evidence, { recursive: true });
     if (role === 'admin') await page.screenshot({ path: resolve(evidence, `document-center-desktop-${basePath === '/' ? 'root' : 'prefix'}.png`), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(page.locator('.product-meta')).toBeVisible();
+    await page.getByRole('button', { name: '展开目录', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: '选择文档' })).toBeVisible();
+    await page.getByRole('button', { name: '收起目录', exact: true }).click();
     await page.screenshot({ path: resolve(evidence, `document-center-${role}-${basePath === '/' ? 'root' : 'prefix'}.png`), fullPage: true });
     await page.unroute('**/api/**');
     await page.context().clearCookies();
   }
+});
+
+test('在线正文复制、章节内滚动、代码复制与正文失败重试', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  let failOnce = true;
+  await page.route('**/documents/getting-started.md', async route => {
+    if (failOnce) { failOnce = false; return route.fulfill({ status: 503, body: 'unavailable' }); }
+    return route.continue();
+  });
+  await enter(page, 'admin');
+  await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: /文档中心/ }).click();
+  await expect(page.getByText('正文暂时无法打开', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: '重新打开', exact: true }).click();
+  await expect(page.getByRole('button', { name: '复制全文', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: '复制全文', exact: true }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  // Windows系统剪贴板把LF规范为CRLF；比较正文内容并保留其余全部字符。
+  expect(copied.replace(/\r\n/g, '\n')).toBe((await readFile(resolve('../../docs/user/getting-started.md'))).toString('utf8').replace(/\r\n/g, '\n'));
+  await page.getByRole('complementary', { name: '本页章节' }).getByRole('button', { name: '遇到问题', exact: true }).click();
+  await expect.poll(() => page.locator('.document-scroll').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await page.getByRole('tab', { name: 'API 参考', exact: true }).click();
+  await expect(page.getByRole('button', { name: '复制 json 代码', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '复制 json 代码', exact: true }).click();
+  expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText())).request_id).toBeTruthy();
 });
 
 test('创建选择、签发后和既有令牌均可下载任务文档，秘密与默认配置不进入文件', async ({ page }) => {

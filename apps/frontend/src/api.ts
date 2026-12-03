@@ -64,7 +64,7 @@ export function createApi(onUnauthorized: () => void) {
     catch { throw new ApiError(502, '中台返回的数据格式异常，请稍后重试。'); }
   }
   return {
-    accounts: (page: number, signal: AbortSignal) => request(`/accounts?page=${page}&page_size=20`, parsePage(parseAccount), { signal }),
+    accounts: (page: number, signal: AbortSignal, pageSize = 20) => request(`/accounts?page=${page}&page_size=${pageSize}`, parsePage(parseAccount), { signal }),
     createAccount: (body: AccountInput, signal: AbortSignal) => request('/accounts', parseAccount, { signal, body }),
     updateAccount: (id: string, body: AccountUpdate, signal: AbortSignal) => request(`/accounts/${encodeURIComponent(id)}`, parseAccount, { signal, body, method: 'PUT' }),
     resetAccountPassword: (id: string, password: string, signal: AbortSignal) => request(`/accounts/${encodeURIComponent(id)}/reset-password`, () => undefined, { signal, body: { password } }),
@@ -84,19 +84,19 @@ export function createApi(onUnauthorized: () => void) {
       csrfToken = null;
     },
     overview: (signal: AbortSignal) => request('/overview', parseOverview, { signal }),
-    devices: (page: number, signal: AbortSignal) => request(`/devices?page=${page}&page_size=20`, parseDevicePage, { signal }),
+    devices: (page: number, signal: AbortSignal, pageSize = 20) => request(`/devices?page=${page}&page_size=${pageSize}`, parseDevicePage, { signal }),
     device: (id: string, signal: AbortSignal) => request(`/devices/${encodeURIComponent(id)}`, parseDevice, { signal }),
     pairingCode: (name: string, signal: AbortSignal) => request('/devices/pairing-codes', parsePairingCode, { signal, body: { name } }),
     revoke: (id: string, signal: AbortSignal) => request(`/devices/${encodeURIComponent(id)}/revoke`, parseDevice, { signal, body: {} }),
-    tasks: (page: number, signal: AbortSignal, schedule: ScheduleFilter = 'all') => request(`/tasks?page=${page}&page_size=20&schedule=${schedule}`, parsePage(parseTask), { signal }),
+    tasks: (page: number, signal: AbortSignal, schedule: ScheduleFilter = 'all', pageSize = 20) => request(`/tasks?page=${page}&page_size=${pageSize}&schedule=${schedule}`, parsePage(parseTask), { signal }),
     task: (id: string, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}`, parseTask, { signal }),
     deleteTask: (id: string, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}`, () => undefined, { signal, method: 'DELETE' }),
     saveTask: (id: string | null, body: TaskInput, signal: AbortSignal) => request(id ? `/tasks/${encodeURIComponent(id)}` : '/tasks', parseTask, { signal, body, method: id ? 'PUT' : 'POST' }),
     upload: (id: string, file: File, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}/versions?filename=${encodeURIComponent(file.name)}`, parseVersion, { signal, file }),
-    versions: (id: string, page: number, signal: AbortSignal) => request(`/tasks/${encodeURIComponent(id)}/versions?page=${page}&page_size=20`, parsePage(parseVersion), { signal }),
+    versions: (id: string, page: number, signal: AbortSignal, pageSize = 20) => request(`/tasks/${encodeURIComponent(id)}/versions?page=${page}&page_size=${pageSize}`, parsePage(parseVersion), { signal }),
     start: (id: string, operation: 'run' | 'check' | 'prepare', requestId: string, signal: AbortSignal, parameters?: Parameter[]) => request(`/tasks/${encodeURIComponent(id)}/${operation === 'run' ? 'runs' : `environment/${operation}`}`, parseRun, { signal, body: { request_id: requestId, ...(operation === 'run' && parameters !== undefined ? { parameters } : {}) } }),
-    runs: (page: number, filters: { task_id?: string; state?: string; operation?: string; source?: string }, signal: AbortSignal) => {
-      const query = new URLSearchParams({ page: String(page), page_size: '20' });
+    runs: (page: number, filters: { task_id?: string; state?: string; operation?: string; source?: string }, signal: AbortSignal, pageSize = 20) => {
+      const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
       for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
       return request(`/runs?${query}`, parsePage(parseRun), { signal });
     },
@@ -107,12 +107,12 @@ export function createApi(onUnauthorized: () => void) {
     saveChannel: (id: string | null, body: ChannelInput, signal: AbortSignal) => request(id ? `/notifications/channels/${encodeURIComponent(id)}` : '/notifications/channels', parseChannel, { signal, body, method: id ? 'PUT' : 'POST' }),
     deleteChannel: (id: string, signal: AbortSignal) => request(`/notifications/channels/${encodeURIComponent(id)}`, () => undefined, { signal, method: 'DELETE' }),
     testChannel: (id: string, signal: AbortSignal) => request(`/notifications/channels/${encodeURIComponent(id)}/test`, parseTestDelivery, { signal, body: {} }),
-    notifications: (page: number, signal: AbortSignal) => request(`/notifications?page=${page}&page_size=20`, parsePage(parseNotification), { signal }),
-    apiTokens: (page: number, signal: AbortSignal) => request(`/api-tokens?page=${page}&page_size=20`, parsePage(parseApiToken), { signal }),
+    notifications: (page: number, signal: AbortSignal, pageSize = 20) => request(`/notifications?page=${page}&page_size=${pageSize}`, parsePage(parseNotification), { signal }),
+    apiTokens: (page: number, signal: AbortSignal, pageSize = 20) => request(`/api-tokens?page=${page}&page_size=${pageSize}`, parsePage(parseApiToken), { signal }),
     createApiToken: (body: ApiTokenInput, signal: AbortSignal) => request('/api-tokens', parseCreatedApiToken, { signal, body }),
     updateApiToken: (id: string, body: ApiTokenInput, signal: AbortSignal) => request(`/api-tokens/${encodeURIComponent(id)}`, parseApiToken, { signal, body, method: 'PUT' }),
     revokeApiToken: (id: string, signal: AbortSignal) => request(`/api-tokens/${encodeURIComponent(id)}/revoke`, parseApiToken, { signal, body: {} }),
-    mcpTokens: (page: number, signal: AbortSignal) => request(`/mcp-tokens?page=${page}&page_size=20`, parsePage(parseMcpToken), { signal }),
+    mcpTokens: (page: number, signal: AbortSignal, pageSize = 20) => request(`/mcp-tokens?page=${page}&page_size=${pageSize}`, parsePage(parseMcpToken), { signal }),
     createMcpToken: (body: McpTokenInput, signal: AbortSignal) => request('/mcp-tokens', parseCreatedMcpToken, { signal, body }),
     revokeMcpToken: (id: string, signal: AbortSignal) => request(`/mcp-tokens/${encodeURIComponent(id)}/revoke`, parseMcpToken, { signal, body: {} }),
   };

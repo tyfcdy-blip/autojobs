@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { usePagination } from '../usePagination';
 import type { Api } from '../api';
 import type { Task } from '../platformContracts';
 import { formatTime } from '../presentation';
@@ -11,11 +12,12 @@ import TaskEditor from './TaskEditor.vue';
 import TaskDetail from './TaskDetail.vue';
 import PagePagination from './PagePagination.vue';
 const props = defineProps<{ api: Api; environmentOnly?: boolean; initialSchedule?: ScheduleFilter }>();
-const page = ref(1), createOpen = ref(false), editing = ref<Task>(), editorSection = ref<'general' | 'schedule'>('general'), refreshKey = ref(0);
+const { page, pageSize, changePageSize } = usePagination();
+const createOpen = ref(false), editing = ref<Task>(), editorSection = ref<'general' | 'schedule'>('general'), refreshKey = ref(0);
 const schedule = ref<ScheduleFilter>(props.initialSchedule || 'all');
 const { selectedId, open, close } = useDetailNavigation();
 const action = useAction();
-const { data: tasks, error, pending, refresh } = usePolling(() => [page.value, schedule.value, refreshKey.value], signal => props.api.tasks(page.value, signal, schedule.value));
+const { data: tasks, error, pending, refresh } = usePolling(() => [page.value, pageSize.value, schedule.value, refreshKey.value], signal => props.api.tasks(page.value, signal, schedule.value, pageSize.value));
 // 写入可能改变筛选归属与分页总数，取消旧查询后由服务端重新计算，不能保留旧页作当前状态。
 function invalidateList() { refreshKey.value++; }
 function deleted() { void close(); invalidateList(); }
@@ -35,7 +37,7 @@ function toggleSchedule(task: Task) { void action.perform(signal => props.api.sa
     <p v-if="error || action.error.value" role="alert" class="alert warning">{{ error || action.error.value }} {{ tasks ? '以下保留上次数据。' : '' }}</p>
     <section class="panel" :aria-busy="pending"><div v-if="!tasks" class="empty-state" role="status">{{ pending ? '正在读取任务…' : '暂时无法读取任务，请刷新重试。' }}</div><div v-else-if="!tasks.items.length" class="empty-state"><h3>{{ schedule === 'all' ? '暂无任务' : '暂无匹配的定时任务' }}</h3><p class="muted">{{ environmentOnly ? '在任务管理中新建任务并上传脚本后，即可检查环境。' : schedule === 'all' ? '先新建任务，再上传单个 Python 脚本或任务包。' : '可从全部任务的“设置定时”入口配置每日时间或 Cron 表达式。' }}</p></div>
       <div v-else class="table-scroll"><table class="device-table"><thead><tr><th>任务 / 执行电脑</th><th>{{ environmentOnly ? '基础解释器' : schedule === 'all' ? '当前版本' : '执行计划' }}</th><th>后续定时</th><th>下一次计划</th><th>操作</th></tr></thead><tbody><tr v-for="task in tasks.items" :key="task.id"><td><strong>{{ task.name }}</strong><span class="cell-secondary">{{ task.created_by_username ? `创建账号：${task.created_by_username}` : '历史任务（管理员管理）' }}</span><span class="cell-secondary">{{ task.device_name }} · 最多排队 {{ task.queue_timeout_seconds / 60 }} 分钟</span></td><td><code v-if="environmentOnly">{{ task.python }}</code><template v-else-if="schedule !== 'all'">{{ scheduleDescription(task) }}<span class="cell-secondary">上海时区</span></template><template v-else>{{ task.current_version?.filename || '尚未上传' }}<span class="cell-secondary">{{ task.current_version ? task.current_version.sha256.slice(0, 12) : '上传后可运行' }}</span></template></td><td><span class="badge" :class="task.schedule_enabled && hasSchedule(task) ? 'success' : 'neutral'">{{ scheduleLabel(task) }}</span><span v-if="schedule === 'all'" class="cell-secondary">{{ scheduleDescription(task) }}</span></td><td>{{ task.next_scheduled_at ? formatTime(task.next_scheduled_at) : '—' }}</td><td><div class="table-actions"><button class="link-button" :aria-label="`查看任务：${task.name}`" @click="open(task.id)">{{ environmentOnly ? '检查与准备' : '管理任务' }}</button><template v-if="!environmentOnly"><button class="link-button" :aria-label="`编辑定时：${task.name}`" @click="edit(task, 'schedule')">{{ hasSchedule(task) ? '编辑定时' : '设置定时' }}</button><button v-if="hasSchedule(task)" class="link-button" :aria-label="`${task.schedule_enabled ? '暂停定时' : '开启定时'}：${task.name}`" :disabled="action.pending.value || !task.current_version" @click="toggleSchedule(task)">{{ task.schedule_enabled ? '暂停定时' : '开启定时' }}</button></template></div></td></tr></tbody></table></div>
-      <PagePagination v-if="tasks" :page="page" :total="tasks.total" :page-size="tasks.page_size" :pending="pending" @change="page = $event" />
+      <PagePagination v-if="tasks" :page="page" :total="tasks.total" :page-size="tasks.page_size" :pending="pending" @change="page = $event" @page-size-change="changePageSize" />
     </section><p class="page-note">定时使用上海时区；暂停后续定时不会停止正在执行或已经排队的任务。</p>
   </template>
   <TaskEditor v-if="createOpen" :api="api" :task="editing" :initial-section="editorSection" @close="createOpen = false" @saved="saved" />

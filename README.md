@@ -1,6 +1,6 @@
 # autojobs 自动化脚本控制中台
 
-2.1.1新增文档中心及任务专属API文档下载：集中提供入门、执行电脑接入、参数/脚本规范、完整Skill、SDK、HTTP示例与[系统更新日志](docs/user/changelog.md)。[使用与维护说明](docs/runbooks/document-center.md)、[本轮验证记录](docs/delivery/2026-12-03-v2.1.1/report.md)。本轮不改数据库或现有任务配置，生产更新另行执行。
+2.1.1新增文档中心及任务专属API文档下载：集中提供入门、执行电脑接入、参数/脚本规范、完整Skill、SDK、HTTP示例与[系统更新日志](docs/user/changelog.md)。现支持二级页签、在线阅读、章节与复制，并统一Logo/版本署名及10/20/50分页，见[阅读与界面优化记录](docs/delivery/2026-12-03-document-reading/report.md)。[使用与维护说明](docs/runbooks/document-center.md)、[首次文档中心验证](docs/delivery/2026-12-03-v2.1.1/report.md)。本轮不改数据库或现有任务配置，生产更新另行执行。
 
 同事用Skill已适配2.1：[安装/更换与新项目用法](docs/runbooks/autojobs-skill-new-project.md)、[分发和验证记录](docs/delivery/2026-12-02-v2.1-skill/report.md)。保留原MCP部署流程，补充独立API令牌、外部HTTP触发及结果查询；旧有效MCP配置可继续使用。
 

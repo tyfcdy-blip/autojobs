@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { usePagination } from '../usePagination';
 import type { Api } from '../api';
 import type { Task } from '../platformContracts';
 import { formatTime } from '../presentation';
@@ -21,14 +22,15 @@ import { useDetailNavigation } from '../useDetailNavigation';
 const props = defineProps<{ api: Api; taskId: string; environmentOnly?: boolean }>();
 const emit = defineEmits<{ close: []; changed: []; deleted: [] }>();
 const deleteOpen = ref(false);
-const versionPage = ref(1), editorOpen = ref(false), prepareOpen = ref(false), file = ref<File | null>(null), fileError = ref(''), notice = ref(''), refreshKey = ref(0);
+const { page: versionPage, pageSize, changePageSize } = usePagination();
+const editorOpen = ref(false), prepareOpen = ref(false), file = ref<File | null>(null), fileError = ref(''), notice = ref(''), refreshKey = ref(0);
 const { selectedId: runId, open: openRun, close: closeRun } = useDetailNavigation();
 const tab = ref<'general' | 'versions' | 'environment' | 'runs'>(props.environmentOnly ? 'environment' : 'general');
 const editorSection = ref<'general' | 'schedule' | 'parameters'>('general');
 const runOpen = ref(false), runParameters = ref<Parameter[]>([]), parameterError = ref('');
 let initialTabChosen = false;
 const action = useAction();
-const { data: snapshot, pending, error, refresh, replace } = usePolling(() => [props.taskId, versionPage.value, refreshKey.value], async signal => ({ task: await props.api.task(props.taskId, signal), versions: await props.api.versions(props.taskId, versionPage.value, signal) }));
+const { data: snapshot, pending, error, refresh, replace } = usePolling(() => [props.taskId, versionPage.value, pageSize.value, refreshKey.value], async signal => ({ task: await props.api.task(props.taskId, signal), versions: await props.api.versions(props.taskId, versionPage.value, signal, pageSize.value) }));
 function applyConfirmedTask(task: Task) {
   // PUT 回包是已确认配置，先终止写入前的查询，防止迟到回包撤销页面上的新状态。
   if (snapshot.value) { replace({ ...snapshot.value, task }); void refresh(); }
@@ -95,7 +97,7 @@ function toggleSchedule() {
     <nav class="section-tabs" aria-label="任务详情分类"><button v-for="(label, key) in { general: '基本配置', versions: '脚本版本', environment: '环境检查', runs: '运行记录' }" :key="key" :class="{ active: tab === key }" :aria-pressed="tab === key" @click="tab = key">{{ label }}</button></nav><div v-if="tab === 'general'"><dl class="facts"><dt>创建账号</dt><dd>{{ snapshot.task.created_by_username || '历史任务（管理员管理）' }}</dd><dt>执行电脑</dt><dd>{{ snapshot.task.device_name }}</dd><dt>Python 路径</dt><dd><code>{{ snapshot.task.python }}</code></dd><dt>最长排队</dt><dd>{{ snapshot.task.queue_timeout_seconds / 60 }} 分钟</dd><dt>最长运行</dt><dd>{{ snapshot.task.timeout_seconds / 3600 }} 小时</dd><dt>后续定时</dt><dd>{{ scheduleLabel(snapshot.task) }} · {{ scheduleDescription(snapshot.task) }}（上海时区）</dd><dt>下一次计划</dt><dd>{{ snapshot.task.next_scheduled_at ? formatTime(snapshot.task.next_scheduled_at) : '无待执行计划' }}</dd></dl><div class="inline-actions"><button @click="edit('schedule')">编辑定时</button><button @click="edit('parameters')">编辑默认参数</button></div><h3 class="detail-subheading">默认运行参数</h3><ParameterSummary :parameters="snapshot.task.parameters" /></div>
     <section v-if="tab === 'environment'" class="detail-section"><h3>环境检查与准备</h3><p class="footnote">检查会识别解释器、声明依赖、固定文件和浏览器路径。准备操作复用本任务环境，只补缺项或不匹配依赖；网页登录状态仍由脚本与维护人员确认。</p><EnvironmentReport :environment="snapshot.task.environment" /></section>
     <section v-if="tab === 'versions'" class="detail-section"><h3>上传脚本版本</h3><p class="footnote">支持单个 .py 或 ZIP（根目录包含 autojobs.json），最大 20 MiB。版本不可变，正在运行的脚本不会被替换。</p><form class="upload-form" @submit.prevent="upload"><label class="sr-only" :for="`upload-${taskId}`">脚本文件</label><input :id="`upload-${taskId}`" type="file" accept=".py,.zip" :disabled="action.pending.value" @change="selectFile" /><button type="submit" :disabled="action.pending.value || !file">{{ action.pending.value ? '正在提交…' : '上传版本' }}</button></form><p v-if="fileError" class="alert danger" role="alert">{{ fileError }}</p>
-      <div class="table-scroll"><table class="device-table version-table"><thead><tr><th>文件名</th><th>版本摘要</th><th>上传时间</th></tr></thead><tbody><tr v-for="version in snapshot.versions.items" :key="version.id"><td>{{ version.filename }} <span v-if="snapshot.task.current_version?.id === version.id" class="badge success">当前版本</span><span class="cell-secondary">{{ (version.size_bytes / 1024).toFixed(1) }} KiB</span></td><td><code :title="version.sha256">{{ version.sha256.slice(0, 16) }}</code></td><td>{{ formatTime(version.created_at) }}</td></tr><tr v-if="!snapshot.versions.items.length"><td colspan="3">尚未上传版本</td></tr></tbody></table></div><PagePagination :page="versionPage" :total="snapshot.versions.total" :page-size="snapshot.versions.page_size" :pending="pending" @change="versionPage = $event" />
+      <div class="table-scroll"><table class="device-table version-table"><thead><tr><th>文件名</th><th>版本摘要</th><th>上传时间</th></tr></thead><tbody><tr v-for="version in snapshot.versions.items" :key="version.id"><td>{{ version.filename }} <span v-if="snapshot.task.current_version?.id === version.id" class="badge success">当前版本</span><span class="cell-secondary">{{ (version.size_bytes / 1024).toFixed(1) }} KiB</span></td><td><code :title="version.sha256">{{ version.sha256.slice(0, 16) }}</code></td><td>{{ formatTime(version.created_at) }}</td></tr><tr v-if="!snapshot.versions.items.length"><td colspan="3">尚未上传版本</td></tr></tbody></table></div><PagePagination :page="versionPage" :total="snapshot.versions.total" :page-size="snapshot.versions.page_size" :pending="pending" @change="versionPage = $event" @page-size-change="changePageSize" />
     </section>
     <RunsPage v-show="tab === 'runs'" v-if="tab === 'runs'" :api="api" :task-id="taskId" @open-run="openRun" /></div><p v-else class="empty-state" role="status">{{ pending ? '正在加载任务详情…' : '暂时无法读取任务' }}</p>
   <DeleteTaskDialog v-if="deleteOpen && snapshot" :api="api" :task-id="taskId" :task-name="snapshot.task.name" @close="deleteOpen = false" @deleted="deleteOpen = false; emit('deleted')" />
