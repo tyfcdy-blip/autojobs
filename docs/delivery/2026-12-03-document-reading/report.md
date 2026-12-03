@@ -67,7 +67,7 @@ git -c core.safecrlf=false diff --check
 
 静态前端、资料、品牌已构建可本地体验，没有生成或部署正式服务器升级归档。后续按同schema更新流程发布配套应用/静态资料并核对配置；不重新配对、重建任务、清库或降级数据库。回退为恢复本轮前的前端/资产后重构建，未实际执行生产回滚。
 
-Git推送回执收尾补充，仍在同一2.1.1开发分支，不合并main或创建tag。
+Git回执：55份公开实现/品牌/文档/测试证据提交为`c08d231744513de1e1e937c789d042fdfbdbc2b2`（`feat: refine document reading, branding and global pagination`）。2026-12-03通过`pwsh -NoProfile -File scripts/github_sync.ps1 -Action push`推送官方远端`https://github.com/tyfcdy-blip/autojobs.git`的`codex/v2.1.1`，退出0；随后同脚本check退出0，远端与本地HEAD摘要一致，工作区干净。55暂存内容的完整令牌/私钥等特征及私有配置路径扫描均0，暂存差异检查退出0；该有限扫描不冒称任意秘密形式的通用证明。此段真实回执另补文档提交，不改变已验证产物，不合并main或创建tag，也不将Git推送称作CI/生产发布通过。
 
 ## 四、质量状态
 
