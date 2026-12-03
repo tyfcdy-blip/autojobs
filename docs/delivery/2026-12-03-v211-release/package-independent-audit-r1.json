@@ -1,0 +1,21 @@
+{
+  "files_checked": 41,
+  "manifest_payloads": 40,
+  "catalog_entries": 13,
+  "archive_sha256": "358f66c8e69cb2bfa8030ec5dab0b2b65f5b4090d34c78571f3c627c26079474",
+  "archive_size_bytes": 64135509,
+  "source": {
+    "base_commit": "e063dcf2c183df2f8573e2b100627acab7f80963",
+    "working_tree_dirty": false,
+    "basis": "当前已构建产物；基准提交不代表未提交改动已入库"
+  },
+  "image": {
+    "tag": "autojobs-server:2.1.1-20261203-r1",
+    "id": "sha256:a60b221f7340cc8a7028efd6995ba7f9bf44dfd53dc1c61b99735b3f28e83b60",
+    "platform": "linux/amd64"
+  },
+  "archive_safe_paths_and_modes": true,
+  "hashes_equal": true,
+  "no_raw_api_token_or_local_test_password_markers": true,
+  "static_license_and_brand_verified": true
+}

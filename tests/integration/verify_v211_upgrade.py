@@ -47,6 +47,7 @@ class V211UpgradeFixture(V21UpgradeFixture):
             original, shared, runtime, acl = self.original_hashes(), self.shared_services(), self.inspect_services(), self.application_acl()
             previous, history = self.journal(), self.historical_files()
             self.select_bundle(self.v211, "upgrade-v211")
+            self.install_failure_diagnostics()
             self.invoke("check", expected_success=True)
             self.invoke("apply", expected_success=True)
             completed = self.journal()
