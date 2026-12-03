@@ -125,6 +125,53 @@ def test_existing_registered_v2_snippet_is_idempotent(proxy_files, monkeypatch):
     assert paths["snippet"].read_bytes() == expected
 
 
+@pytest.mark.parametrize("operation", ["apply_proxy", "restore_proxy"])
+def test_identical_fragment_does_not_write_or_reload(proxy_files, monkeypatch, operation):
+    state, paths, _, _, expected = proxy_files
+    paths["snippet"].write_bytes(expected)
+    state["nginx"]["snippet_sha256"] = digest(expected)
+    record = prepared(proxy_files)
+    before = {key: Path(record[key]).stat() for key in ("snippet", "site", "backup", "candidate")}
+
+    def refuse_write(*args):
+        pytest.fail("相同片段不得写入文件或调用Nginx命令")
+
+    monkeypatch.setattr(proxy, "atomic", refuse_write)
+    monkeypatch.setattr(proxy, "run", refuse_write)
+    getattr(proxy, operation)(record)
+    getattr(proxy, operation)(record)
+    for key, original in before.items():
+        current = Path(record[key]).stat()
+        assert (current.st_ino, current.st_mtime_ns, current.st_size) == (
+            original.st_ino, original.st_mtime_ns, original.st_size
+        )
+    assert paths["snippet"].read_bytes() == expected
+
+
+@pytest.mark.parametrize("changed", ["site", "snippet", "backup", "candidate"])
+@pytest.mark.parametrize("operation", ["apply_proxy", "restore_proxy", "verify_proxy"])
+def test_identical_digest_still_rejects_changed_materials(
+    proxy_files, monkeypatch, changed, operation
+):
+    state, paths, _, _, expected = proxy_files
+    paths["snippet"].write_bytes(expected)
+    state["nginx"]["snippet_sha256"] = digest(expected)
+    record = prepared(proxy_files)
+    assert record["before_sha256"] == record["after_sha256"]
+    target = Path(record[changed])
+    external = target.read_bytes() + b"# pending unrelated project change\n"
+    target.write_bytes(external)
+
+    def refuse_write(*args):
+        pytest.fail("材料漂移时不得写入文件或调用Nginx命令")
+
+    monkeypatch.setattr(proxy, "atomic", refuse_write)
+    monkeypatch.setattr(proxy, "run", refuse_write)
+    with pytest.raises(UpgradeError):
+        getattr(proxy, operation)(record)
+    assert target.read_bytes() == external
+
+
 @pytest.mark.parametrize("point", ["-t", "reload"])
 def test_nginx_failure_restores_exact_bytes(proxy_files, monkeypatch, point):
     _, paths, _, _, _ = proxy_files

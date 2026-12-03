@@ -144,6 +144,10 @@ def restore_proxy(record: Dict[str, Any]) -> None:
     snippet = Path(record["snippet"])
     if sha(snippet) not in (record["before_sha256"], record["after_sha256"]):
         raise UpgradeError("AutoJobs代理片段被外部修改，拒绝覆盖回退。")
+    if record["before_sha256"] == record["after_sha256"]:
+        # 无片段变更时不重载共享Nginx，避免顺带发布其他项目尚未加载的配置。
+        verify_proxy(record)
+        return
     atomic(snippet, Path(record["backup"]).read_bytes(), record["mode"])
     _reload(record)
     _materials(record)
@@ -157,6 +161,10 @@ def apply_proxy(record: Dict[str, Any]) -> None:
     snippet = Path(record["snippet"])
     if sha(snippet) not in (record["before_sha256"], record["after_sha256"]):
         raise UpgradeError("AutoJobs代理片段在切换前被修改，拒绝覆盖。")
+    if record["before_sha256"] == record["after_sha256"]:
+        # 材料及现场仍须完整核验；相等摘要仅决定不写文件、不触发共享服务重载。
+        verify_proxy(record)
+        return
     try:
         atomic(snippet, Path(record["candidate"]).read_bytes(), record["mode"])
         _reload(record)

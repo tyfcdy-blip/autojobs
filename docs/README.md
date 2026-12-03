@@ -6,6 +6,8 @@
 
 2.1.1服务器更新：[保留配置更新命令](runbooks/v2.1.1-production-upgrade.md)、[发布/演练与Git记录](delivery/2026-12-03-v211-release/report.md)、[工件与摘要](delivery/2026-12-03-v211-release/artifacts.json)、[独立复核](delivery/2026-12-03-v211-release/independent-review.md)。
 
+2.1.1共享站点兼容恢复：[当前配置保留及r3命令](runbooks/v2.1.1-shared-site-recovery.md)、[L3计划/授权与测试矩阵](delivery/2026-12-03-v211-site-recovery/plan.md)、[专项独立审查](delivery/2026-12-03-v211-site-recovery/independent-review.md)。
+
 2.1同事用Skill：[安装/更换与新项目用法](runbooks/autojobs-skill-new-project.md)、[分发计划](delivery/2026-12-02-v2.1-skill/plan.md)、[包与测试记录](delivery/2026-12-02-v2.1-skill/report.md)。MCP基础流程兼容旧版，新增HTTP场景按需使用独立API令牌。
 
 2.1外部API：[调用及令牌管理说明](runbooks/external-api.md)、[实施计划](delivery/2026-12-02-v2.1-api/plan.md)、[交付及验证](delivery/2026-12-02-v2.1-api/report.md)。本地开发与隔离验证，不代表生产已更新。

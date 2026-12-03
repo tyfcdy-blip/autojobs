@@ -15,6 +15,12 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from install_container import BootstrapError, image_identity, plain_path, verify_payload
 from upgrade_nginx import apply_proxy, plan_proxy, prepare_proxy, verify_proxy
+from upgrade_site import (
+    accepted_previous,
+    build_site_context,
+    store_site_context,
+    verify_site_context,
+)
 from upgrade_support import (
     DOCKER,
     SERVICES,
@@ -54,6 +60,7 @@ REQUIRED = {
     "upgrade_support.py",
     "upgrade_probe.py",
     "upgrade_nginx.py",
+    "upgrade_site.py",
 }
 MIGRATION_PHASES = {"migrating", "migrated", "migration_blocked", "verified"}
 OPEN_PHASES = {
@@ -187,11 +194,15 @@ def proxy_state(
     result["nginx"]["snippet_sha256"] = (
         proxy["before_sha256"] if restored else proxy["after_sha256"]
     )
+    # 仅承接已通过完整状态检查的事务基线；初装记录及原历史文件不回写。
+    if "site_sha256" in proxy:
+        result["nginx"]["after_sha256"] = proxy["site_sha256"]
     return result
 
 
 def check(
-    installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]
+    installed: Path, bundle: Path, previous: Optional[Dict[str, Any]],
+    site_context: Optional[Dict[str, Any]] = None,
 ) -> Tuple[
     Dict[str, Any],
     Dict[str, Any],
@@ -204,8 +215,16 @@ def check(
         raise UpgradeError(
             "发现未完成升级；先查看status，迁移已开始时用同包resume，不得覆盖恢复记录。"
         )
+    effective_previous = accepted_previous(previous, site_context) if site_context else previous
+    inherited = previous.get("site_acceptance") if previous and previous["phase"] == "recovered" else None
+    if site_context:
+        verify_site_context(site_context)
+    if inherited:
+        if previous["bundle_sha256"] != sha(bundle / "manifest.json"):
+            raise UpgradeError("已批准共享站点的恢复重试必须使用同一修复包。")
+        verify_site_context(inherited)
     if previous and previous["phase"] == "complete":
-        status(installed, previous)
+        status(installed, effective_previous)
     manifest = verify_payload(bundle)
     if not REQUIRED <= manifest["files"].keys():
         raise UpgradeError("候选包缺少完整升级文件或校验清单。")
@@ -234,9 +253,15 @@ def check(
         expected_image=existing["autojobs-api"]["Image"],
     )
     supported_source(snapshot, state["installation_id"])
+    if (site_context or inherited) and snapshot["revision"] != [TARGET_REVISION]:
+        raise UpgradeError("共享站点批准仅支持0005同结构更新，不承接数据库迁移。")
     if snapshot["active_runs"]:
         raise UpgradeError("仍有运行、排队或待核实轮次；先处理完成，定时开关不必修改。")
-    plan_proxy(proxy_state(state, previous), paths, bundle)
+    plan = plan_proxy(proxy_state(state, effective_previous), paths, bundle)
+    if site_context or inherited:
+        if plan["before_sha256"] != plan["after_sha256"]:
+            raise UpgradeError("本次批准要求AutoJobs代理片段保持原字节，不能同时修改代理。")
+        verify_site_context(site_context or inherited)
     return manifest, state, paths, command, configuration, existing
 
 
@@ -280,6 +305,11 @@ def stage(installed: Path, record: Dict[str, Any], phase: str) -> None:
 def unchanged_configuration(
     record: Dict[str, Any], changing_proxy: bool = False
 ) -> None:
+    if record.get("site_acceptance"):
+        verify_site_context(
+            record["site_acceptance"],
+            check_current=record.get("phase") not in ("complete", "recovered"),
+        )
     if (
         record.get("candidate_override_sha256")
         and sha(Path(record["candidate_override"]))
@@ -414,7 +444,8 @@ def restore_program(installed: Path, bundle: Path, record: Dict[str, Any]) -> No
     print("原程序已恢复；数据库、配对和任务配置未回写。", flush=True)
 
 
-def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> None:
+def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]],
+          site_context: Optional[Dict[str, Any]] = None) -> None:
     if (
         previous
         and previous["phase"] == "complete"
@@ -424,9 +455,11 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
         status(installed, previous)
         print("同一升级包已完成，未重复更换程序。", flush=True)
         return
-    manifest, state, paths, old, configuration, existing = check(
-        installed, bundle, previous
-    )
+    if site_context:
+        result = check(installed, bundle, previous, site_context=site_context)
+    else:
+        result = check(installed, bundle, previous)
+    manifest, state, paths, old, configuration, existing = result
     image = manifest["image"]["tag"]
     if image in {configuration["services"][service]["image"] for service in SERVICES}:
         raise UpgradeError("升级镜像标签与原版本相同，必须使用独立标签。")
@@ -437,14 +470,24 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
     transaction = installed / ".autojobs-upgrade" / uuid.uuid4().hex
     transaction.mkdir(mode=0o700)
     if previous:
-        save(transaction / "previous.json", previous)
+        if site_context or previous.get("site_acceptance"):
+            original_journal = private_path(journal_path(installed)).read_bytes()
+            if json.loads(original_journal.decode("utf-8")) != previous:
+                raise UpgradeError("预检后历史升级记录已变化，未建立新事务。")
+            if site_context:
+                verify_site_context(site_context)
+            # 审批锚定历史文件原始字节，不能重排JSON后冒充原历史。
+            atomic(transaction / "previous.json", original_journal)
+        else:
+            save(transaction / "previous.json", previous)
     protected = protected_files(installed, state, paths)
     old_override = active_override(previous)
     if old_override:
         protected[str(old_override)] = sha(private_path(old_override))
     files = backup_files(transaction, installed, paths, protected)
+    effective_previous = accepted_previous(previous, site_context) if site_context else previous
     proxy = prepare_proxy(
-        plan_proxy(proxy_state(state, previous), paths, bundle), transaction
+        plan_proxy(proxy_state(state, effective_previous), paths, bundle), transaction
     )
     override = transaction / "image-override.json"
     save(
@@ -490,10 +533,20 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
         "index_mode": stat.S_IMODE((paths["frontend"] / "index.html").stat().st_mode),
         "phase": "backed_up",
     }
+    if site_context:
+        record["site_acceptance"] = store_site_context(
+            site_context, transaction, files, transaction / "previous.json"
+        )
+    elif previous and previous["phase"] == "recovered" and previous.get("site_acceptance"):
+        # 同包恢复重试沿用已批准的精确字节，仍重新冻结、备份和核对全配置图。
+        record["site_acceptance"] = previous["site_acceptance"]
+        verify_site_context(record["site_acceptance"])
     save(journal_path(installed), record)
     try:
         prepare_assets(bundle, manifest, paths["frontend"])
         unchanged(protected)
+        if record.get("site_acceptance"):
+            unchanged_configuration(record)
         stage(installed, record, "freezing")
         stop(old)
         frozen = probe(
@@ -546,6 +599,8 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
         stage(installed, record, "migrated")
         record["validation"] = checked.get("validation", {})
         stage(installed, record, "verified")
+        if record.get("site_acceptance"):
+            unchanged_configuration(record)
         create_checked(
             candidate,
             installed,
@@ -555,6 +610,8 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             existing,
         )
         unchanged(protected)
+        if record.get("site_acceptance"):
+            unchanged_configuration(record)
         apply_proxy(record["proxy"])
         install_guards(installed, bundle, record)
         atomic(
@@ -562,6 +619,8 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
             (bundle / "frontend/index.html").read_bytes(),
             record["index_mode"],
         )
+        if record.get("site_acceptance"):
+            unchanged_configuration(record, changing_proxy=True)
         # 在任何新版API对外启动前持久记录风险边界，断电后同样受恢复校验保护。
         record["api_was_opened"] = True
         stage(installed, record, "opening_api")
@@ -579,6 +638,8 @@ def apply(installed: Path, bundle: Path, previous: Optional[Dict[str, Any]]) -> 
         )
         if any(final[service]["Image"] != candidate_id for service in SERVICES):
             raise UpgradeError("启动后的镜像身份不匹配。")
+        if record.get("site_acceptance"):
+            unchanged_configuration(record, changing_proxy=True)
         stage(installed, record, "complete")
         print(
             "2.1升级完成：原配置与数据库完整性检查通过，钉钉配置可解密；原定时已由新调度继续管理。",
@@ -698,6 +759,8 @@ def resume(installed: Path, bundle: Path, record: Optional[Dict[str, Any]]) -> N
         ):
             raise UpgradeError("继续升级时部署设置发生变化。")
         record["resumed_snapshot"] = checked
+        if record.get("site_acceptance"):
+            unchanged_configuration(record, changing_proxy=True)
         stage(installed, record, "opening_api")
         run(command + ["start", "autojobs-api"], timeout=120)
         wait_api(command)
@@ -716,6 +779,8 @@ def resume(installed: Path, bundle: Path, record: Optional[Dict[str, Any]]) -> N
             if final[service]["Image"] != record["candidate_image_id"]:
                 raise UpgradeError("继续启动后的镜像身份不匹配。")
             ensure_runtime_preserved(record["old_runtime"][service], final[service])
+        if record.get("site_acceptance"):
+            unchanged_configuration(record, changing_proxy=True)
         stage(installed, record, "complete")
         print(
             "已继续完成同一新版；已有新数据保留，没有执行降级或数据库恢复。", flush=True
@@ -899,7 +964,10 @@ def main() -> None:
     parser.add_argument(
         "--bundle-dir", type=Path, default=Path(__file__).resolve().parent
     )
+    parser.add_argument("--accept-site-sha256", help="仅承接已确认的共享站点精确SHA256；只用于check/apply")
     options = parser.parse_args()
+    if options.accept_site_sha256 and options.action not in ("check", "apply"):
+        raise UpgradeError("共享站点批准参数只用于check/apply，状态与继续操作沿用已记录材料。")
     if sys.platform != "linux" or os.geteuid() != 0:
         raise UpgradeError("升级器仅在Linux服务器由root运行；不会在Windows开发机部署。")
     os.umask(0o077)
@@ -917,6 +985,11 @@ def main() -> None:
     private_path(directory, directory=True)
     with locks(installed, directory):
         previous = load_journal(installed)
+        site_context = None
+        if options.accept_site_sha256:
+            site_context = build_site_context(
+                installed, bundle, read_state(installed), previous, options.accept_site_sha256
+            )
         if options.action == "status":
             status(installed, previous)
         elif options.action == "resume":
@@ -929,10 +1002,16 @@ def main() -> None:
             verify_payload(bundle)
             restore_program(installed, bundle, previous)
         elif options.action == "check":
-            _, _, _, _, _, _ = check(installed, bundle, previous)
+            if site_context:
+                check(installed, bundle, previous, site_context=site_context)
+            else:
+                check(installed, bundle, previous)
             print("预检通过：原配置可复用、无在途轮次；未修改任务或定时，未停止服务。")
         else:
-            apply(installed, bundle, previous)
+            if site_context:
+                apply(installed, bundle, previous, site_context=site_context)
+            else:
+                apply(installed, bundle, previous)
 
 
 if __name__ == "__main__":

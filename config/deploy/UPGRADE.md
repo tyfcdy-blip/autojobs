@@ -2,6 +2,12 @@
 
 本包支持数据库版本`0004_account_ownership`到`0005_external_api`的显式迁移，或已在0005的同结构更新。**不要运行install/install-container的install，不覆盖旧安装目录，不重建账号或执行电脑配对。**
 
+## 已确认的共享站点变更
+
+仅对上次已完成的0005现场，可在check/apply显式提供`--accept-site-sha256 <事先核对并批准的64位小写SHA256>`。默认仍拒绝配置漂移；不得动态计算当前SHA后自动接受。除共享site外的原配置、备份、身份、原首页必须一致，AutoJobs代理片段须完全不变。本路径不写片段、不重载Nginx，保留当前其它项目配置。新事务保存独立私密接纳回执与原journal原文，历史状态不回写。
+
+批准后全配置图在本次切换窗口内持续核验，未知变化会阻断。已安全恢复的同包重试沿用原批准材料，不放宽其它门禁；未完成阶段不能借新批准覆盖现场。原始备份与回执必须保留。没有shared-site漂移时无需提供该参数。
+
 ## 执行方式
 
 将包上传并独立解压到原安装目录旁边。原目录通常为`/mnt/docker/muyaju/autojobs/AutoJobs-Server-20261123-Installer-v2`，以实际含`.autojobs-install/state.json`、`.env.shared`和`compose.shared.yml`的最早安装目录为准；不能填写上一次升级包目录。

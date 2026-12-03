@@ -1,0 +1,42 @@
+{
+  "command": [
+    "docker",
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "--mount",
+    "type=bind,source=D:/codex/autojobs,target=/work,readonly",
+    "--mount",
+    "type=bind,source=D:/codex/autojobs/apps/backend/.venv/Lib/site-packages,target=/testdeps,readonly",
+    "--mount",
+    "type=bind,source=D:/codex/autojobs/data/tmp/shared-site-linux-unit,target=/evidence",
+    "-e",
+    "PYTHONPATH=/testdeps",
+    "-e",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+    "--entrypoint",
+    "python",
+    "autojobs-server:2.1.1-20261203-r2",
+    "-m",
+    "pytest",
+    "/work/tests/integration/test_upgrade_site.py",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "--junitxml=/evidence/linux-unit.xml"
+  ],
+  "exit_code": 0,
+  "counts": {
+    "tests": 31,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "xml_sha256": "6062d6ff2df6ed45b4de299c652fa4520ba95aab154b05ff32398e81ff1493e8",
+  "files": {
+    "config/deploy/upgrade_site.py": "a902e57576f246ac4dcb205dc61b6a939c819ec621260f4cb09f965ce64903bf",
+    "tests/integration/test_upgrade_site.py": "260d78dba382e2a3c9dd00f1b21768f79d9b8860c886c7e4bfe6223d6269b59d"
+  },
+  "environment": "Real Linux image Python3.12; repository and pure-Python pytest deps mounted readonly; plugin autoload disabled; no production DB/network; POSIX private_path checks active; evidence mount only writable."
+}
